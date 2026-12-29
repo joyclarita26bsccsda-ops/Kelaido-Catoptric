@@ -278,6 +278,26 @@ h1 span { color: var(--gold); }
   background: linear-gradient(135deg, #f5dda0, #d9af67);
   box-shadow: 0 0 16px rgba(245,216,139,.22);
 }
+
+.level-select {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+  margin-top: 12px;
+}
+.level-select button {
+  min-width: 0;
+  height: 34px;
+  padding: 0;
+  color: #bbaec9;
+  border-color: rgba(255,255,255,.12);
+  background: rgba(255,255,255,.03);
+}
+.level-select button[aria-current="page"] {
+  color: #21132f;
+  border-color: var(--gold);
+  background: linear-gradient(135deg, #f5dda0, #d9af67);
+}
 button {
   border: 1px solid rgba(245,216,139,.55);
   border-radius: 10px;

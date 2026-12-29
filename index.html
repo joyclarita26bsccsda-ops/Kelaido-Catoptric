@@ -28,7 +28,7 @@
         <p>Turn and move glass shards so sunlight travels from the <strong>☀ sources</strong> into every <strong>◇ receiver</strong> at the same time.</p>
 
         <div class="hud">
-          <div><small>Level</small><strong id="levelValue">5 / 5</strong></div>
+          <div><small>Level</small><strong id="levelValue">1 / 5</strong></div>
           <div><small>Score</small><strong id="scoreValue">0</strong></div>
           <div><small>Tide</small><strong id="tideDirection">↑ Flood</strong></div>
           <div><small>Time</small><strong id="countdownValue">12s</strong></div>
@@ -60,6 +60,13 @@
           <button id="hintButton" type="button"><span>✦</span> Show a useful move</button>
           <button id="resetButton" type="button" class="secondary">Restart puzzle</button>
           <button id="pauseButton" type="button" class="secondary">Pause</button>
+        </div>
+        <div class="level-select" aria-label="Choose a level">
+          <button type="button" data-level="1" aria-current="page">1</button>
+          <button type="button" data-level="2">2</button>
+          <button type="button" data-level="3">3</button>
+          <button type="button" data-level="4">4</button>
+          <button type="button" data-level="5">5</button>
         </div>
         <div class="mirror-controls" aria-label="Symmetry shard controls">
           <p>Mirror mode</p>
@@ -95,10 +102,12 @@
       <p class="eyebrow">The Moonwell awakens</p>
       <h2>Your path shines true</h2>
       <p>Every crystal receiver is glowing together, and the light paths are complete.</p>
-      <button id="playAgainButton" type="button">Begin another passage</button>
+      <button id="nextLevelButton" type="button">Continue to next level</button>
+      <button id="playAgainButton" type="button" class="secondary">Replay this level</button>
     </div>
+  </div>
 
-    <div id="pauseOverlay" class="win-overlay" hidden>
+  <div id="pauseOverlay" class="win-overlay" hidden>
       <div class="win-panel">
         <div class="win-sigil">Ⅱ</div>
         <p class="eyebrow">The current is suspended</p>
@@ -106,17 +115,16 @@
         <p>Your shard positions and tide timer are waiting safely.</p>
         <button id="resumeButton" type="button">Resume passage</button>
       </div>
-    </div>
+  </div>
 
-    <div id="defeatOverlay" class="win-overlay" hidden>
+  <div id="defeatOverlay" class="win-overlay" hidden>
       <div class="win-panel defeat-panel">
         <div class="win-sigil">☾</div>
         <p class="eyebrow">The prism has gone dark</p>
         <h2>Current lost</h2>
         <p>The tide reached its limit before every receiver could align.</p>
         <button id="tryAgainButton" type="button">Try the passage again</button>
-      </div>
-    </div>
+        <button id="retryLevelButton" type="button" class="secondary">Retry this level</button>
   </div>
 
   <script src="game.js"></script>

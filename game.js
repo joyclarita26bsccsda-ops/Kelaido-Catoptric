@@ -22,13 +22,17 @@ const progressFill = document.querySelector("#progressFill");
 const hintButton = document.querySelector("#hintButton");
 const resetButton = document.querySelector("#resetButton");
 const playAgainButton = document.querySelector("#playAgainButton");
+const nextLevelButton = document.querySelector("#nextLevelButton");
 const winOverlay = document.querySelector("#winOverlay");
 const pauseButton = document.querySelector("#pauseButton");
 const pauseOverlay = document.querySelector("#pauseOverlay");
 const resumeButton = document.querySelector("#resumeButton");
 const defeatOverlay = document.querySelector("#defeatOverlay");
 const tryAgainButton = document.querySelector("#tryAgainButton");
+const retryLevelButton = document.querySelector("#retryLevelButton");
 const mirrorButtons = [...document.querySelectorAll("[data-mirror]")];
+const levelButtons = [...document.querySelectorAll("[data-level]")];
+const levelValue = document.querySelector("#levelValue");
 const tideName = document.querySelector("#tideName");
 const tideTimer = document.querySelector("#tideTimer");
 const scoreValue = document.querySelector("#scoreValue");
@@ -50,6 +54,8 @@ let hazardPositions = [];
 let axisOffset = { x: 0, y: 0 };
 let simultaneousActivation = 0;
 let score = 0;
+let currentLevel = 1;
+let unlockedLevel = 1;
 let gameState = "playing";
 let defeatSeconds = 90;
 let defeatTimerHandle = null;
@@ -691,6 +697,29 @@ function setGameState(state) {
   if (state === "defeat") clearInterval(defeatTimerHandle);
 }
 
+function selectLevel(level) {
+  if (level > unlockedLevel) {
+    statusText.textContent = `Level ${level} is locked. Complete the previous level first.`;
+    return;
+  }
+  currentLevel = level;
+  levelValue.textContent = `${currentLevel} / 5`;
+  levelButtons.forEach(button => {
+    if (Number(button.dataset.level) === currentLevel) button.setAttribute("aria-current", "page");
+    else button.removeAttribute("aria-current");
+  });
+  statusText.textContent = `Level ${currentLevel} ready.`;
+  updateLevelAvailability();
+  startGame();
+}
+
+function updateLevelAvailability() {
+  levelButtons.forEach(button => {
+    const level = Number(button.dataset.level);
+    button.disabled = level > unlockedLevel;
+  });
+}
+
 function startDefeatTimer() {
   clearInterval(defeatTimerHandle);
   defeatSeconds = 90;
@@ -719,6 +748,9 @@ function update() {
     simultaneousActivation === receivers.length;
   if (allReceiversLit && !won) {
     won = true;
+    if (currentLevel < unlockedLevel) unlockedLevel = currentLevel + 1;
+    unlockedLevel = Math.max(unlockedLevel, Math.min(5, currentLevel + 1));
+    updateLevelAvailability();
     statusText.textContent = "Every receiver ignites together. The Final Prism is restored!";
     setGameState("victory");
   } else if (count === 3) {
@@ -1002,12 +1034,24 @@ function startGame() {
   countdownValue.textContent = "12s";
   scoreValue.textContent = "0";
   startDefeatTimer();
+  updateLevelAvailability();
 }
 
 hintButton.addEventListener("click", revealHint);
 resetButton.addEventListener("click", startGame);
 playAgainButton.addEventListener("click", startGame);
 tryAgainButton.addEventListener("click", startGame);
+retryLevelButton.addEventListener("click", startGame);
+nextLevelButton.addEventListener("click", () => {
+  if (currentLevel >= 5) {
+    selectLevel(1);
+  } else {
+    selectLevel(currentLevel + 1);
+  }
+});
+levelButtons.forEach(button => {
+  button.addEventListener("click", () => selectLevel(Number(button.dataset.level)));
+});
 pauseButton.addEventListener("click", () => {
   setGameState(gameState === "paused" ? "playing" : "paused");
 });
