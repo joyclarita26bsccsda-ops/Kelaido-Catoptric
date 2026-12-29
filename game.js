@@ -11,7 +11,7 @@ const PATH = [
   [1, 2], [1, 1], [2, 1], [3, 1], [3, 2]
 ];
 const STAR_CELLS = new Set(["1,2", "2,1", "3,2"]);
-const RECEIVER_CELLS = new Set(["1,1", "3,1", "1,3", "3,3"]);
+const RECEIVER_CELLS = new Set(["1,1", "3,1", "1,3", "3,3", "2,2", "4,2"]);
 const BEAM_COLORS = ["#72d6d1", "#ffbf69", "#e3a1c5", "#a8df65", "#9d79ca"];
 
 const board = document.querySelector("#board");
@@ -40,6 +40,7 @@ let tideTimerHandle = null;
 let hazardTimerHandle = null;
 let hazardPositions = [];
 let axisOffset = { x: 0, y: 0 };
+let simultaneousActivation = 0;
 const CANVAS_SIZE = 480;
 const TILE_SIZE = 78;
 const GRID_OFFSET = (CANVAS_SIZE - SIZE * TILE_SIZE) / 2;
@@ -171,6 +172,7 @@ function propagateLight() {
   tiles.forEach(tile => tile.incomingDirection = null);
   tiles.forEach(tile => tile.beamColor = null);
   tiles.forEach(tile => tile.receivedBeam = 0);
+  tiles.forEach(tile => tile.activatedOnTick = false);
   const reversing = tidePhase === "ebb";
   tiles.filter(tile => tile.source).forEach(source => {
     source.sourceActive = reversing ? source.x === SIZE - 1 : source.x === 0;
@@ -183,6 +185,7 @@ function propagateLight() {
   ];
   const seen = new Set();
   const reachedStars = new Set();
+  let activeReceiverCount = 0;
 
   while (queue.length) {
     const current = queue.shift();
@@ -205,7 +208,11 @@ function propagateLight() {
     tile.beamColor = tile.beamColor || current.beam;
     tile.incomingDirection = current.entry;
 
-    if (tile.target) continue;
+    if (tile.target) {
+      activeReceiverCount += 1;
+      tile.activatedOnTick = true;
+      continue;
+    }
     if (STAR_CELLS.has(cellKey)) reachedStars.add(cellKey);
 
     tile.connections.forEach(direction => {
@@ -228,6 +235,7 @@ function propagateLight() {
     });
   }
 
+  simultaneousActivation = activeReceiverCount;
   return reachedStars;
 }
 
@@ -549,13 +557,18 @@ function update() {
   progressFill.style.width = `${(count / 3) * 100}%`;
 
   const receivers = tiles.filter(tile => tile.target);
-  const allReceiversLit = receivers.every(tile => tile.energized);
+  const allReceiversLit = receivers.length > 0 &&
+    receivers.every(tile => tile.energized) &&
+    simultaneousActivation === receivers.length;
   if (allReceiversLit && !won) {
     won = true;
-    statusText.textContent = "Every receiver shines. The Twin Sunwell is restored!";
+    statusText.textContent = "Every receiver ignites together. The Final Prism is restored!";
     setTimeout(() => winOverlay.hidden = false, 450);
   } else if (count === 3) {
     statusText.textContent = "All seals are awake. Complete the final path!";
+  } else if (receivers.some(tile => tile.energized)) {
+    const lit = receivers.filter(tile => tile.energized && tile.activatedOnTick).length;
+    statusText.textContent = `${lit}/${receivers.length} receivers synchronized — activate all together.`;
   } else if (count > 0) {
     statusText.textContent = "A star seal responds to the moonbeam.";
   } else {
