@@ -154,6 +154,42 @@ function reflectDirection(incoming, normal) {
   };
 }
 
+function reflectAcrossShard(incoming, outgoing, tile) {
+  const incomingVector = directionVector(incoming);
+  const outgoingVector = directionVector(outgoing);
+  const normal = tile.type === "straight"
+    ? { x: 0, y: incomingVector[1] === 0 ? 1 : 0 }
+    : { x: incomingVector[1] === 0 ? 1 : 0, y: incomingVector[0] === 0 ? 1 : 0 };
+  const reflected = reflectDirection(incoming, normal.x === 1 ? "E" : "N");
+  const magnitude = Math.hypot(reflected.x, reflected.y);
+  const dot = magnitude > 0
+    ? (reflected.x * outgoingVector[0] + reflected.y * outgoingVector[1]) / magnitude
+    : -1;
+  return Math.abs(dot - 1) < 0.001;
+}
+
+function beamSegment(from, to) {
+  return {
+    start: { x: from.x + 0.5, y: from.y + 0.5 },
+    end: { x: to.x + 0.5, y: to.y + 0.5 }
+  };
+}
+
+function segmentIntersectsReceiver(segment, receiver) {
+  const receiverCenter = { x: receiver.x + 0.5, y: receiver.y + 0.5 };
+  const dx = segment.end.x - segment.start.x;
+  const dy = segment.end.y - segment.start.y;
+  const lengthSquared = dx * dx + dy * dy;
+  if (lengthSquared === 0) return false;
+  const projection = ((receiverCenter.x - segment.start.x) * dx +
+    (receiverCenter.y - segment.start.y) * dy) / lengthSquared;
+  const clamped = Math.max(0, Math.min(1, projection));
+  const nearestX = segment.start.x + clamped * dx;
+  const nearestY = segment.start.y + clamped * dy;
+  const distance = Math.hypot(receiverCenter.x - nearestX, receiverCenter.y - nearestY);
+  return distance <= 0.34;
+}
+
 function vectorDirection(x, y) {
   if (Math.abs(x) > Math.abs(y)) return x > 0 ? "E" : "W";
   return y > 0 ? "S" : "N";
@@ -163,8 +199,11 @@ function reflectedExit(incoming, tile) {
   const normal = tile.type === "straight" ? "N" : "E";
   const reflected = reflectDirection(incoming, normal);
   const desired = vectorDirection(reflected.x, reflected.y);
+  const candidates = tile.connections.filter(direction => direction !== OPPOSITE[incoming]);
+  const accurate = candidates.find(direction => reflectAcrossShard(incoming, direction, tile));
+  if (accurate) return accurate;
   if (tile.connections.includes(desired)) return desired;
-  return tile.connections.find(direction => direction !== OPPOSITE[incoming]) || desired;
+  return candidates[0] || desired;
 }
 
 function propagateLight() {
@@ -186,6 +225,7 @@ function propagateLight() {
   const seen = new Set();
   const reachedStars = new Set();
   let activeReceiverCount = 0;
+  const receiverCollisions = new Map();
 
   while (queue.length) {
     const current = queue.shift();
@@ -211,6 +251,7 @@ function propagateLight() {
     if (tile.target) {
       activeReceiverCount += 1;
       tile.activatedOnTick = true;
+      receiverCollisions.set(key(tile.x, tile.y), current.beam);
       continue;
     }
     if (STAR_CELLS.has(cellKey)) reachedStars.add(cellKey);
@@ -224,6 +265,17 @@ function propagateLight() {
       const nextY = current.y + dy;
       const nextTile = tiles[nextY * SIZE + nextX];
       if (!nextTile || !nextTile.connections.includes(OPPOSITE[direction])) return;
+      const segment = beamSegment({ x: current.x, y: current.y }, { x: nextX, y: nextY });
+      const receiverHit = tiles.find(candidate =>
+        candidate.target && segmentIntersectsReceiver(segment, candidate)
+      );
+      if (receiverHit) {
+        receiverHit.energized = true;
+        receiverHit.activatedOnTick = true;
+        receiverHit.incomingDirection = OPPOSITE[direction];
+        receiverHit.beamColor = current.beam;
+        receiverCollisions.set(key(receiverHit.x, receiverHit.y), current.beam);
+      }
       const adaptiveDirection = tile.adaptive ? rotateDirection(direction, reversing ? -1 : 1) : direction;
       if (!tile.connections.includes(adaptiveDirection) || adaptiveDirection === OPPOSITE[current.entry]) return;
       const [adaptiveDx, adaptiveDy] = DIRECTIONS[adaptiveDirection];
@@ -235,7 +287,10 @@ function propagateLight() {
     });
   }
 
-  simultaneousActivation = activeReceiverCount;
+  simultaneousActivation = receiverCollisions.size;
+  tiles.filter(tile => tile.target).forEach(receiver => {
+    receiver.energized = receiverCollisions.has(key(receiver.x, receiver.y));
+  });
   return reachedStars;
 }
 
