@@ -110,6 +110,33 @@ function rotateConnections(connections, steps) {
   return result;
 }
 
+function directionVector(direction) {
+  return DIRECTIONS[direction] || [0, 0];
+}
+
+function reflectDirection(incoming, normal) {
+  const [inX, inY] = directionVector(incoming);
+  const [normalX, normalY] = directionVector(normal);
+  const dot = inX * normalX + inY * normalY;
+  return {
+    x: inX - 2 * dot * normalX,
+    y: inY - 2 * dot * normalY
+  };
+}
+
+function vectorDirection(x, y) {
+  if (Math.abs(x) > Math.abs(y)) return x > 0 ? "E" : "W";
+  return y > 0 ? "S" : "N";
+}
+
+function reflectedExit(incoming, tile) {
+  const normal = tile.type === "straight" ? "N" : "E";
+  const reflected = reflectDirection(incoming, normal);
+  const desired = vectorDirection(reflected.x, reflected.y);
+  if (tile.connections.includes(desired)) return desired;
+  return tile.connections.find(direction => direction !== OPPOSITE[incoming]) || desired;
+}
+
 function propagateLight() {
   tiles.forEach(tile => tile.energized = false);
   tiles.forEach(tile => tile.incomingDirection = null);
@@ -136,6 +163,8 @@ function propagateLight() {
 
     tile.connections.forEach(direction => {
       if (direction === OPPOSITE[current.entry]) return;
+      const exitDirection = tile.source ? direction : reflectedExit(current.entry, tile);
+      if (exitDirection !== direction) return;
       const [dx, dy] = DIRECTIONS[direction];
       const nextX = current.x + dx;
       const nextY = current.y + dy;
@@ -340,6 +369,8 @@ function drawSunlightBeams(tile) {
   }
   tile.connections.forEach((direction, index) => {
     if (direction === OPPOSITE[tile.incomingDirection]) return;
+    const outgoing = tile.source ? direction : reflectedExit(tile.incomingDirection, tile);
+    if (direction !== outgoing) return;
     const [dx, dy] = DIRECTIONS[direction];
     const offset = (index - (tile.connections.length - 1) / 2) * 3;
     context.save();
@@ -354,6 +385,22 @@ function drawSunlightBeams(tile) {
     context.stroke();
     context.restore();
   });
+
+  if (tile.incomingDirection && tile.type === "corner") {
+    const incoming = directionVector(tile.incomingDirection);
+    const normal = directionVector("E");
+    const reflected = reflectDirection(tile.incomingDirection, "E");
+    context.save();
+    context.strokeStyle = "rgba(255,191,105,.48)";
+    context.setLineDash([3, 4]);
+    context.lineWidth = 1;
+    context.beginPath();
+    context.moveTo(incoming[0] * 18, incoming[1] * 18);
+    context.lineTo(normal[0] * 18, normal[1] * 18);
+    context.lineTo(reflected.x * 30, reflected.y * 30);
+    context.stroke();
+    context.restore();
+  }
 
   context.beginPath();
   context.arc(0, 0, 11, 0, Math.PI * 2);
