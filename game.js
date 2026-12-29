@@ -23,6 +23,11 @@ const hintButton = document.querySelector("#hintButton");
 const resetButton = document.querySelector("#resetButton");
 const playAgainButton = document.querySelector("#playAgainButton");
 const winOverlay = document.querySelector("#winOverlay");
+const pauseButton = document.querySelector("#pauseButton");
+const pauseOverlay = document.querySelector("#pauseOverlay");
+const resumeButton = document.querySelector("#resumeButton");
+const defeatOverlay = document.querySelector("#defeatOverlay");
+const tryAgainButton = document.querySelector("#tryAgainButton");
 const mirrorButtons = [...document.querySelectorAll("[data-mirror]")];
 const tideName = document.querySelector("#tideName");
 const tideTimer = document.querySelector("#tideTimer");
@@ -45,6 +50,9 @@ let hazardPositions = [];
 let axisOffset = { x: 0, y: 0 };
 let simultaneousActivation = 0;
 let score = 0;
+let gameState = "playing";
+let defeatSeconds = 90;
+let defeatTimerHandle = null;
 let visualFrame = 0;
 let animationHandle = null;
 let controlAnimation = null;
@@ -654,6 +662,7 @@ function drawSymbol(symbol, color, size) {
 function startTideCycle() {
   clearInterval(tideTimerHandle);
   tideTimerHandle = setInterval(() => {
+    if (gameState !== "playing") return;
     tideSeconds -= 1;
     if (tideSeconds <= 0) {
       tidePhase = tidePhase === "flood" ? "ebb" : "flood";
@@ -668,6 +677,27 @@ function startTideCycle() {
     tideTimer.textContent = `${tideSeconds}s`;
     countdownValue.textContent = `${tideSeconds}s`;
     update();
+  }, 1000);
+}
+
+function setGameState(state) {
+  gameState = state;
+  pauseOverlay.hidden = state !== "paused";
+  winOverlay.hidden = state !== "victory";
+  defeatOverlay.hidden = state !== "defeat";
+  pauseButton.textContent = state === "paused" ? "Resume" : "Pause";
+  board.classList.toggle("paused", state !== "playing");
+  if (state === "victory") clearInterval(defeatTimerHandle);
+  if (state === "defeat") clearInterval(defeatTimerHandle);
+}
+
+function startDefeatTimer() {
+  clearInterval(defeatTimerHandle);
+  defeatSeconds = 90;
+  defeatTimerHandle = setInterval(() => {
+    if (gameState !== "playing") return;
+    defeatSeconds -= 1;
+    if (defeatSeconds <= 0) setGameState("defeat");
   }, 1000);
 }
 
@@ -690,7 +720,7 @@ function update() {
   if (allReceiversLit && !won) {
     won = true;
     statusText.textContent = "Every receiver ignites together. The Final Prism is restored!";
-    setTimeout(() => winOverlay.hidden = false, 450);
+    setGameState("victory");
   } else if (count === 3) {
     statusText.textContent = "All seals are awake. Complete the final path!";
   } else if (receivers.some(tile => tile.energized)) {
@@ -720,7 +750,7 @@ function mirrorPartners(x, y) {
 }
 
 function rotateTile(tile) {
-  if (won) return;
+  if (won || gameState !== "playing") return;
   if (hazardPositions.some(hazard => hazard.x === tile.x && hazard.y === tile.y)) {
     statusText.textContent = "A moving hazard blocks that shard.";
     return;
@@ -746,7 +776,7 @@ function animateRotation(tile) {
 }
 
 function revealHint() {
-  if (won) return;
+  if (won || gameState !== "playing") return;
   const incorrect = tiles.filter(tile => !tile.source && !tile.target && tile.rotation !== 0);
   if (!incorrect.length) {
     statusText.textContent = "Every pane is already aligned.";
@@ -847,6 +877,7 @@ function startHazardCycle() {
 }
 
 board.addEventListener("pointerdown", event => {
+  if (gameState !== "playing") return;
   const point = boardCoordinates(event);
   const tile = tileAtPoint(point);
   if (!tile) return;
@@ -905,6 +936,7 @@ board.addEventListener("pointercancel", event => {
 });
 
 board.addEventListener("keydown", event => {
+  if (gameState !== "playing") return;
   const moves = {
     ArrowLeft: [-1, 0],
     ArrowRight: [1, 0],
@@ -935,6 +967,7 @@ board.addEventListener("keydown", event => {
 });
 
 board.addEventListener("wheel", event => {
+  if (gameState !== "playing") return;
   if (event.ctrlKey || event.metaKey) return;
   event.preventDefault();
   const tile = tiles[selectedTile.y * SIZE + selectedTile.x];
@@ -954,7 +987,7 @@ window.addEventListener("resize", resizeCanvas);
 
 function startGame() {
   won = false;
-  winOverlay.hidden = true;
+  setGameState("playing");
   selectedTile = { x: 0, y: 0 };
   hintTile = null;
   tidePhase = "flood";
@@ -968,11 +1001,17 @@ function startGame() {
   tideDirection.textContent = "↑ Flood";
   countdownValue.textContent = "12s";
   scoreValue.textContent = "0";
+  startDefeatTimer();
 }
 
 hintButton.addEventListener("click", revealHint);
 resetButton.addEventListener("click", startGame);
 playAgainButton.addEventListener("click", startGame);
+tryAgainButton.addEventListener("click", startGame);
+pauseButton.addEventListener("click", () => {
+  setGameState(gameState === "paused" ? "playing" : "paused");
+});
+resumeButton.addEventListener("click", () => setGameState("playing"));
 
 startGame();
 resizeCanvas();

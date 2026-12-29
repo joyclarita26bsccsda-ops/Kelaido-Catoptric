@@ -59,6 +59,7 @@
         <div class="controls">
           <button id="hintButton" type="button"><span>✦</span> Show a useful move</button>
           <button id="resetButton" type="button" class="secondary">Restart puzzle</button>
+          <button id="pauseButton" type="button" class="secondary">Pause</button>
         </div>
         <div class="mirror-controls" aria-label="Symmetry shard controls">
           <p>Mirror mode</p>
@@ -95,6 +96,26 @@
       <h2>Your path shines true</h2>
       <p>Every crystal receiver is glowing together, and the light paths are complete.</p>
       <button id="playAgainButton" type="button">Begin another passage</button>
+    </div>
+
+    <div id="pauseOverlay" class="win-overlay" hidden>
+      <div class="win-panel">
+        <div class="win-sigil">Ⅱ</div>
+        <p class="eyebrow">The current is suspended</p>
+        <h2>Paused</h2>
+        <p>Your shard positions and tide timer are waiting safely.</p>
+        <button id="resumeButton" type="button">Resume passage</button>
+      </div>
+    </div>
+
+    <div id="defeatOverlay" class="win-overlay" hidden>
+      <div class="win-panel defeat-panel">
+        <div class="win-sigil">☾</div>
+        <p class="eyebrow">The prism has gone dark</p>
+        <h2>Current lost</h2>
+        <p>The tide reached its limit before every receiver could align.</p>
+        <button id="tryAgainButton" type="button">Try the passage again</button>
+      </div>
     </div>
   </div>
 
