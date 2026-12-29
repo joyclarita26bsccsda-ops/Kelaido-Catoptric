@@ -11,6 +11,7 @@ const PATH = [
   [1, 2], [1, 1], [2, 1], [3, 1], [3, 2]
 ];
 const STAR_CELLS = new Set(["1,2", "2,1", "3,2"]);
+const RECEIVER_CELLS = new Set(["1,1", "3,1", "1,3", "3,3"]);
 const BEAM_COLORS = ["#72d6d1", "#ffbf69", "#e3a1c5", "#a8df65", "#9d79ca"];
 
 const board = document.querySelector("#board");
@@ -75,17 +76,22 @@ function createTiles() {
     tile.type = tile.connections.includes("N") && tile.connections.includes("S") ? "straight" : "corner";
   });
 
-  const source = tiles[2 * SIZE];
-  source.source = true;
-  source.connections = ["E"];
-  source.solution = ["E"];
-  source.type = "source";
+  [tiles[2 * SIZE], tiles[4 * SIZE]].forEach((source, index) => {
+    source.source = true;
+    source.sourceIndex = index;
+    source.connections = ["E"];
+    source.solution = ["E"];
+    source.type = "source";
+  });
 
-  const target = tiles[2 * SIZE + 4];
-  target.target = true;
-  target.connections = ["W"];
-  target.solution = ["W"];
-  target.type = "target";
+  tiles.forEach(tile => {
+    if (RECEIVER_CELLS.has(key(tile.x, tile.y))) {
+      tile.target = true;
+      tile.connections = tile.x === 1 ? ["E"] : ["W"];
+      tile.solution = [...tile.connections];
+      tile.type = "target";
+    }
+  });
 
   tiles.forEach(tile => {
     if (tile.source || tile.target) {
@@ -140,7 +146,12 @@ function reflectedExit(incoming, tile) {
 function propagateLight() {
   tiles.forEach(tile => tile.energized = false);
   tiles.forEach(tile => tile.incomingDirection = null);
-  const queue = [{ x: 0, y: 2, entry: "E" }];
+  tiles.forEach(tile => tile.beamColor = null);
+  tiles.forEach(tile => tile.receivedBeam = 0);
+  const queue = [
+    { x: 0, y: 2, entry: "E", beam: BEAM_COLORS[1] },
+    { x: 0, y: 4, entry: "E", beam: BEAM_COLORS[2] }
+  ];
   const seen = new Set();
   const reachedStars = new Set();
 
@@ -153,9 +164,12 @@ function propagateLight() {
 
     if (tile.source) {
       tile.energized = true;
+      tile.beamColor = current.beam;
     } else if (tile.energized === false) {
       tile.energized = true;
+      tile.beamColor = current.beam;
     }
+    tile.beamColor = tile.beamColor || current.beam;
     tile.incomingDirection = current.entry;
 
     if (tile.target) continue;
@@ -170,7 +184,7 @@ function propagateLight() {
       const nextY = current.y + dy;
       const nextTile = tiles[nextY * SIZE + nextX];
       if (!nextTile || !nextTile.connections.includes(OPPOSITE[direction])) return;
-      queue.push({ x: nextX, y: nextY, entry: OPPOSITE[direction] });
+      queue.push({ x: nextX, y: nextY, entry: OPPOSITE[direction], beam: current.beam });
     });
   }
 
@@ -246,6 +260,7 @@ function drawTile(tile) {
   const size = TILE_SIZE - inset * 2;
   const active = tile.energized;
   const hintActive = hintTile === tile && performance.now() < hintUntil;
+  const receiverActive = tile.target && tile.energized;
 
   context.save();
   context.translate(x + inset + size / 2, y + inset + size / 2);
@@ -287,9 +302,9 @@ function drawTile(tile) {
   }
 
   if (tile.source) {
-    drawSymbol("☾", "#9ff4ec", 31);
+    drawSymbol("☀", tile.beamColor || "#ffbf69", 31);
   } else if (tile.target) {
-    drawSymbol("✧", "#f4a6ca", 31);
+    drawSymbol(receiverActive ? "✦" : "◇", receiverActive ? "#fff4a8" : "#f4a6ca", 31);
     if (tile.energized && tile.incomingDirection) {
       const [dx, dy] = DIRECTIONS[tile.incomingDirection];
       context.save();
@@ -429,10 +444,11 @@ function update() {
   starCount.textContent = count;
   progressFill.style.width = `${(count / 3) * 100}%`;
 
-  const target = tiles[2 * SIZE + 4];
-  if (target.energized && !won) {
+  const receivers = tiles.filter(tile => tile.target);
+  const allReceiversLit = receivers.every(tile => tile.energized);
+  if (allReceiversLit && !won) {
     won = true;
-    statusText.textContent = "The altar shines. The Moonwell is restored!";
+    statusText.textContent = "Every receiver shines. The Twin Sunwell is restored!";
     setTimeout(() => winOverlay.hidden = false, 450);
   } else if (count === 3) {
     statusText.textContent = "All seals are awake. Complete the final path!";
@@ -651,7 +667,7 @@ function startGame() {
   hintTile = null;
   createTiles();
   update();
-  statusText.textContent = "The panes are waiting...";
+  statusText.textContent = "Twin sunlight sources are waiting...";
 }
 
 hintButton.addEventListener("click", revealHint);
