@@ -13,6 +13,7 @@ const PATH = [
 const STAR_CELLS = new Set(["1,2", "2,1", "3,2"]);
 
 const board = document.querySelector("#board");
+const context = board.getContext("2d");
 const statusText = document.querySelector("#status");
 const starCount = document.querySelector("#starCount");
 const progressFill = document.querySelector("#progressFill");
@@ -23,6 +24,20 @@ const winOverlay = document.querySelector("#winOverlay");
 
 let tiles = [];
 let won = false;
+let hintTile = null;
+let hintUntil = 0;
+let selectedTile = { x: 0, y: 0 };
+const CANVAS_SIZE = 480;
+const TILE_SIZE = 78;
+const GRID_OFFSET = (CANVAS_SIZE - SIZE * TILE_SIZE) / 2;
+
+function resizeCanvas() {
+  const ratio = Math.min(window.devicePixelRatio || 1, 2);
+  board.width = CANVAS_SIZE * ratio;
+  board.height = CANVAS_SIZE * ratio;
+  context.setTransform(ratio, 0, 0, ratio, 0, 0);
+  render();
+}
 
 function key(x, y) {
   return `${x},${y}`;
@@ -91,10 +106,6 @@ function rotateConnections(connections, steps) {
   return result;
 }
 
-function isConnected(tile, direction) {
-  return tile.connections.includes(direction);
-}
-
 function propagateLight() {
   tiles.forEach(tile => tile.energized = false);
   const queue = [{ x: 0, y: 2, entry: "E" }];
@@ -131,30 +142,139 @@ function propagateLight() {
 }
 
 function render() {
-  board.innerHTML = "";
-  tiles.forEach(tile => {
-    const element = document.createElement("button");
-    element.type = "button";
-    element.className = `tile ${tile.type}${tile.energized ? " energized" : ""}`;
-    element.dataset.x = tile.x;
-    element.dataset.y = tile.y;
-    element.setAttribute("aria-label", tile.source ? "Moon source" : tile.target ? "Crystal altar" : `Glass pane at column ${tile.x + 1}, row ${tile.y + 1}`);
-    element.setAttribute("role", "gridcell");
+  context.clearRect(0, 0, CANVAS_SIZE, CANVAS_SIZE);
+  drawRoseWindow();
+  tiles.forEach(drawTile);
+}
 
-    if (STAR_CELLS.has(key(tile.x, tile.y))) element.classList.add("starred");
-    if (tile.source) element.classList.add("source-tile");
-    if (tile.target) element.classList.add("target-tile");
-    if (tile.source || tile.target) {
-      element.textContent = tile.source ? "☾" : "✧";
-    } else {
-      const facet = document.createElement("span");
-      facet.className = "facet";
-      facet.style.setProperty("--rotation", `${tile.rotation * 90}deg`);
-      element.append(facet);
-      element.addEventListener("click", () => rotateTile(tile));
-    }
-    board.append(element);
+function drawRoseWindow() {
+  const center = CANVAS_SIZE / 2;
+  context.save();
+  context.translate(center, center);
+
+  const glow = context.createRadialGradient(0, 0, 40, 0, 0, 220);
+  glow.addColorStop(0, "rgba(245,216,139,.12)");
+  glow.addColorStop(.55, "rgba(157,121,202,.07)");
+  glow.addColorStop(1, "rgba(8,5,16,0)");
+  context.fillStyle = glow;
+  context.beginPath();
+  context.arc(0, 0, 230, 0, Math.PI * 2);
+  context.fill();
+
+  for (let i = 0; i < 8; i++) {
+    context.save();
+    context.rotate(i * Math.PI / 4);
+    context.strokeStyle = "rgba(245,216,139,.22)";
+    context.fillStyle = i % 2 ? "rgba(114,214,209,.035)" : "rgba(227,161,197,.045)";
+    context.beginPath();
+    context.moveTo(0, 0);
+    context.quadraticCurveTo(70, -45, 0, -205);
+    context.quadraticCurveTo(-70, -45, 0, 0);
+    context.fill();
+    context.stroke();
+    context.restore();
+  }
+
+  context.strokeStyle = "rgba(245,216,139,.24)";
+  context.lineWidth = 1;
+  [72, 152, 218].forEach(radius => {
+    context.beginPath();
+    context.arc(0, 0, radius, 0, Math.PI * 2);
+    context.stroke();
   });
+  context.restore();
+}
+
+function drawTile(tile) {
+  const x = GRID_OFFSET + tile.x * TILE_SIZE;
+  const y = GRID_OFFSET + tile.y * TILE_SIZE;
+  const inset = 4;
+  const size = TILE_SIZE - inset * 2;
+  const active = tile.energized;
+  const hintActive = hintTile === tile && performance.now() < hintUntil;
+
+  context.save();
+  context.translate(x + inset + size / 2, y + inset + size / 2);
+  context.rotate(Math.PI / 4);
+
+  const gradient = context.createLinearGradient(-size / 2, -size / 2, size / 2, size / 2);
+  gradient.addColorStop(0, active ? "rgba(114,214,209,.38)" : "rgba(124,81,155,.42)");
+  gradient.addColorStop(1, active ? "rgba(57,31,82,.82)" : "rgba(33,27,62,.72)");
+  context.fillStyle = gradient;
+  context.strokeStyle = active ? "#72d6d1" : hintActive ? "#f5d88b" : "rgba(255,255,255,.18)";
+  context.lineWidth = active || hintActive ? 2 : 1;
+  context.shadowColor = active ? "#72d6d1" : hintActive ? "#f5d88b" : "transparent";
+  context.shadowBlur = active || hintActive ? 14 : 0;
+  context.beginPath();
+  context.rect(-size / 2, -size / 2, size, size);
+  context.fill();
+  context.stroke();
+  context.shadowBlur = 0;
+
+  context.rotate(-Math.PI / 4);
+  context.strokeStyle = active ? "rgba(154,244,236,.45)" : "rgba(245,216,139,.13)";
+  context.beginPath();
+  context.moveTo(-size * .38, 0);
+  context.lineTo(size * .38, 0);
+  context.moveTo(0, -size * .38);
+  context.lineTo(0, size * .38);
+  context.stroke();
+  context.restore();
+
+  context.save();
+  context.translate(x + TILE_SIZE / 2, y + TILE_SIZE / 2);
+
+  if (selectedTile.x === tile.x && selectedTile.y === tile.y) {
+    context.strokeStyle = "rgba(245,216,139,.55)";
+    context.lineWidth = 1;
+    context.beginPath();
+    context.arc(0, 0, 34, 0, Math.PI * 2);
+    context.stroke();
+  }
+
+  if (tile.source) {
+    drawSymbol("☾", "#9ff4ec", 31);
+  } else if (tile.target) {
+    drawSymbol("✧", "#f4a6ca", 31);
+  } else {
+    context.rotate(tile.rotation * Math.PI / 2);
+    context.strokeStyle = active ? "#aafff8" : "#c5aedf";
+    context.shadowColor = active ? "#72d6d1" : "#9d79ca";
+    context.shadowBlur = active ? 10 : 3;
+    context.lineWidth = active ? 5 : 3;
+    context.beginPath();
+    tile.connections.forEach(direction => {
+      const [dx, dy] = DIRECTIONS[direction];
+      context.moveTo(0, 0);
+      context.lineTo(dx * 31, dy * 31);
+    });
+    context.stroke();
+    context.shadowBlur = 0;
+    context.beginPath();
+    context.arc(0, 0, active ? 9 : 7, 0, Math.PI * 2);
+    context.fillStyle = active ? "#efffff" : "#d8caf0";
+    context.fill();
+  }
+
+  if (STAR_CELLS.has(key(tile.x, tile.y))) {
+    context.fillStyle = "#f5d88b";
+    context.shadowColor = "#f5d88b";
+    context.shadowBlur = 12;
+    context.font = "18px Cinzel, serif";
+    context.textAlign = "right";
+    context.fillText("★", 31, -22);
+  }
+  context.restore();
+}
+
+function drawSymbol(symbol, color, size) {
+  context.fillStyle = color;
+  context.shadowColor = color;
+  context.shadowBlur = 16;
+  context.font = `${size}px Cinzel, serif`;
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillText(symbol, 0, 0);
 }
 
 function update() {
@@ -196,11 +316,52 @@ function revealHint() {
   const tile = incorrect[Math.floor(Math.random() * incorrect.length)];
   tile.rotation = 0;
   tile.connections = [...tile.solution];
+  hintTile = tile;
+  hintUntil = performance.now() + 2200;
   update();
-  const tileElement = board.querySelector(`[data-x="${tile.x}"][data-y="${tile.y}"]`);
-  tileElement?.classList.add("hint");
   statusText.textContent = "An old enchantment turns one pane for you.";
 }
+
+function boardCoordinates(event) {
+  const rect = board.getBoundingClientRect();
+  return {
+    x: (event.clientX - rect.left) * CANVAS_SIZE / rect.width,
+    y: (event.clientY - rect.top) * CANVAS_SIZE / rect.height
+  };
+}
+
+board.addEventListener("pointerdown", event => {
+  const point = boardCoordinates(event);
+  const x = Math.floor((point.x - GRID_OFFSET) / TILE_SIZE);
+  const y = Math.floor((point.y - GRID_OFFSET) / TILE_SIZE);
+  if (x < 0 || x >= SIZE || y < 0 || y >= SIZE) return;
+  const tile = tiles[y * SIZE + x];
+  if (!tile.source && !tile.target) rotateTile(tile);
+});
+
+board.addEventListener("keydown", event => {
+  const moves = {
+    ArrowLeft: [-1, 0],
+    ArrowRight: [1, 0],
+    ArrowUp: [0, -1],
+    ArrowDown: [0, 1]
+  };
+  if (moves[event.key]) {
+    event.preventDefault();
+    const [dx, dy] = moves[event.key];
+    selectedTile.x = Math.max(0, Math.min(SIZE - 1, selectedTile.x + dx));
+    selectedTile.y = Math.max(0, Math.min(SIZE - 1, selectedTile.y + dy));
+  } else if (event.key === "Enter" || event.key === " ") {
+    event.preventDefault();
+    const tile = tiles[selectedTile.y * SIZE + selectedTile.x];
+    if (!tile.source && !tile.target) rotateTile(tile);
+  } else {
+    return;
+  }
+  render();
+});
+
+window.addEventListener("resize", resizeCanvas);
 
 function startGame() {
   won = false;
@@ -215,3 +376,4 @@ resetButton.addEventListener("click", startGame);
 playAgainButton.addEventListener("click", startGame);
 
 startGame();
+resizeCanvas();
