@@ -12,7 +12,7 @@ const PATH = [
 ];
 const STAR_CELLS = new Set(["1,2", "2,1", "3,2"]);
 const RECEIVER_CELLS = new Set(["1,1", "3,1", "1,3", "3,3", "2,2", "4,2"]);
-const LEVEL_ONE_RECEIVERS = new Set(["2,2", "3,2"]);
+const LEVEL_ONE_RECEIVERS = new Set(["4,2"]);
 const BEAM_COLORS = ["#72d6d1", "#ffbf69", "#e3a1c5", "#a8df65", "#9d79ca"];
 
 const board = document.querySelector("#board");
@@ -39,6 +39,7 @@ const tideTimer = document.querySelector("#tideTimer");
 const scoreValue = document.querySelector("#scoreValue");
 const tideDirection = document.querySelector("#tideDirection");
 const countdownValue = document.querySelector("#countdownValue");
+const receiverTotal = document.querySelector("#receiverTotal");
 
 let tiles = [];
 let won = false;
@@ -99,10 +100,16 @@ function createTiles() {
     tile.solution = [...tile.connections];
   });
 
-  const pathTiles = PATH.map(([x, y]) => tiles[y * SIZE + x]);
+  const levelPath = currentLevel === 1
+    ? [[1, 2], [2, 2], [3, 2], [4, 2]]
+    : PATH;
+  const pathTiles = levelPath.map(([x, y]) => tiles[y * SIZE + x]);
   pathTiles.forEach((tile, index) => {
-    const previous = index === 0 ? [0, 2] : PATH[index - 1];
-    const next = index === pathTiles.length - 1 ? [4, 2] : PATH[index + 1];
+    const activePath = levelPath;
+    const previous = index === 0 ? [0, 2] : activePath[index - 1];
+    const next = index === activePath.length - 1
+      ? (currentLevel === 1 ? [4, 2] : [4, 2])
+      : activePath[index + 1];
     tile.connections = [directionFrom(tile.x, tile.y, previous), directionFrom(tile.x, tile.y, next)].sort();
     tile.solution = [...tile.connections];
     tile.type = tile.connections.includes("N") && tile.connections.includes("S") ? "straight" : "corner";
@@ -228,7 +235,7 @@ function reflectedExit(incoming, tile) {
   const normal = tile.type === "straight" ? "N" : "E";
   const reflected = reflectDirection(incoming, normal);
   const desired = vectorDirection(reflected.x, reflected.y);
-  const candidates = tile.connections.filter(direction => direction !== OPPOSITE[incoming]);
+  const candidates = tile.connections.filter(direction => direction !== incoming);
   const accurate = candidates.find(direction => reflectAcrossShard(incoming, direction, tile));
   if (accurate) return accurate;
   if (tile.connections.includes(desired)) return desired;
@@ -288,7 +295,7 @@ function propagateLight() {
     if (STAR_CELLS.has(cellKey)) reachedStars.add(cellKey);
 
     tile.connections.forEach(direction => {
-      if (direction === OPPOSITE[current.entry]) return;
+      if (!tile.source && direction === current.entry) return;
       const exitDirection = tile.source ? direction : reflectedExit(current.entry, tile);
       if (exitDirection !== direction) return;
       const [dx, dy] = DIRECTIONS[direction];
@@ -308,7 +315,7 @@ function propagateLight() {
         receiverCollisions.set(key(receiverHit.x, receiverHit.y), current.beam);
       }
       const adaptiveDirection = tile.adaptive ? rotateDirection(direction, reversing ? -1 : 1) : direction;
-      if (!tile.connections.includes(adaptiveDirection) || adaptiveDirection === OPPOSITE[current.entry]) return;
+      if (!tile.connections.includes(adaptiveDirection) || (!tile.source && adaptiveDirection === current.entry)) return;
       const [adaptiveDx, adaptiveDy] = DIRECTIONS[adaptiveDirection];
       const adaptiveX = current.x + adaptiveDx;
       const adaptiveY = current.y + adaptiveDy;
@@ -615,7 +622,7 @@ function drawSunlightBeams(tile) {
     context.restore();
   }
   tile.connections.forEach((direction, index) => {
-    if (direction === OPPOSITE[tile.incomingDirection]) return;
+    if (!tile.source && direction === tile.incomingDirection) return;
     const outgoing = tile.source ? direction : reflectedExit(tile.incomingDirection, tile);
     if (direction !== outgoing) return;
     const [dx, dy] = DIRECTIONS[direction];
@@ -761,10 +768,13 @@ function update() {
   const receivers = tiles.filter(tile => tile.target);
   const count = receivers.filter(tile => tile.energized).length;
   starCount.textContent = count;
+  receiverTotal.textContent = receivers.length;
   progressFill.style.width = `${(count / receivers.length) * 100}%`;
   score = Math.max(score, count * 100);
   scoreValue.textContent = score.toLocaleString();
-  tideDirection.textContent = tidePhase === "flood" ? "↑ Flood" : "↓ Ebb";
+  tideDirection.textContent = currentLevel === 1
+    ? "→ Steady"
+    : (tidePhase === "flood" ? "↑ Flood" : "↓ Ebb");
   countdownValue.textContent = `${tideSeconds}s`;
 
   const allReceiversLit = receivers.length > 0 &&
@@ -785,7 +795,9 @@ function update() {
   } else if (count > 0) {
     statusText.textContent = "A star seal responds to the moonbeam.";
   } else {
-    statusText.textContent = "Click a shard beside the glowing beam to turn it.";
+    statusText.textContent = currentLevel === 1
+      ? "Click the first shard beside the ☀ source."
+      : "Click a shard beside the glowing beam to turn it.";
   }
 }
 
@@ -839,7 +851,10 @@ function revealHint() {
     return;
   }
   const activeCandidates = incorrect.filter(tile => tile.energized);
-  const tile = activeCandidates[0] || incorrect[Math.floor(Math.random() * incorrect.length)];
+  const tutorialTile = currentLevel === 1
+    ? tiles.find(tile => tile.x === 2 && tile.y === 2)
+    : null;
+  const tile = tutorialTile || activeCandidates[0] || incorrect[Math.floor(Math.random() * incorrect.length)];
   const partners = mirrorPartners(tile.x, tile.y);
   partners.forEach(partner => {
     const shard = tiles[partner.y * SIZE + partner.x];
@@ -858,8 +873,9 @@ function makeCurrentPuzzleEasier() {
   if (currentLevel === 1) {
     tiles.forEach(tile => {
       if (!tile.source && !tile.target && tile.x <= 3 && tile.y === 2) {
-        tile.rotation = 0;
-        tile.connections = [...tile.solution];
+        tile.rotation = tile.x === 2 ? 1 : 0;
+        tile.connections = rotateConnections(tile.solution, tile.rotation);
+        tile.adaptive = false;
       }
     });
     return;
