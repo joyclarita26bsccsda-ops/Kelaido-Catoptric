@@ -23,9 +23,15 @@
 
     <section class="game-card" aria-label="Stained-glass puzzle">
       <aside class="mission-panel">
-        <p class="panel-label">Level 5 · The Final Prism</p>
-        <h2>Synchronize every reflection</h2>
-        <p>Master tides, mirrors, geometry, hazards, and rapid repositioning to activate every receiver together.</p>
+        <p class="panel-label">How to play</p>
+        <h2>Guide the light</h2>
+        <p>Turn and move glass shards so sunlight travels from the <strong>☀ sources</strong> into every <strong>◇ receiver</strong> at the same time.</p>
+
+        <ol class="quick-guide">
+          <li><b>1</b><span><strong>Click</strong> a shard to rotate it.</span></li>
+          <li><b>2</b><span><strong>Drag</strong> it onto another shard to swap places.</span></li>
+          <li><b>3</b><span>Avoid <strong>⚠ hazards</strong>; watch the tide and mirror axis.</span></li>
+        </ol>
 
         <div class="tide-status" aria-live="polite">
           <span id="tideName">Flood tide</span>
@@ -33,24 +39,22 @@
         </div>
 
         <div class="progress">
-          <span><i id="starCount">0</i>/3 stars restored</span>
+          <span><i id="starCount">0</i>/6 receivers activated</span>
           <div class="progress-track"><div id="progressFill"></div></div>
         </div>
 
         <div class="legend">
-          <span><b class="legend-sigil source">☀</b> Twin sunlight source</span>
-          <span><b class="legend-sigil target">✧</b> Crystal receiver</span>
-          <span><b class="legend-sigil star">★</b> Star seal</span>
-          <span><b class="legend-sigil receiver">◇</b> Sunlight receiver</span>
+          <span><b class="legend-sigil source">☀</b> Sunlight source</span>
+          <span><b class="legend-sigil receiver">◇</b> Receiver to light</span>
           <span><b class="legend-sigil hazard">⚠</b> Moving hazard</span>
         </div>
 
         <div class="controls">
-          <button id="hintButton" type="button"><span>✦</span> Reveal a facet</button>
-          <button id="resetButton" type="button" class="secondary">Begin again</button>
+          <button id="hintButton" type="button"><span>✦</span> Show a useful move</button>
+          <button id="resetButton" type="button" class="secondary">Restart puzzle</button>
         </div>
         <div class="mirror-controls" aria-label="Symmetry shard controls">
-          <p>Mirror shard</p>
+          <p>Mirror mode</p>
           <div class="mirror-options" role="group" aria-label="Mirror axis">
             <button type="button" data-mirror="horizontal" aria-pressed="true">↔</button>
             <button type="button" data-mirror="vertical" aria-pressed="false">↕</button>
@@ -67,7 +71,7 @@
           </div>
           <canvas id="board" class="board" role="application" aria-label="Stained-glass rotation puzzle. Click panes to turn them clockwise." tabindex="0"></canvas>
         </div>
-        <p class="board-tip">Final trial · all receivers must activate in the same current</p>
+        <p class="board-tip">Target: the ◇ diamond receivers · light every one together</p>
       </div>
     </section>
 
@@ -82,7 +86,7 @@
       <div class="win-sigil">✦</div>
       <p class="eyebrow">The Moonwell awakens</p>
       <h2>Your path shines true</h2>
-      <p>Three star seals have been restored and the crystal altar answers.</p>
+      <p>Every crystal receiver is glowing together, and the light paths are complete.</p>
       <button id="playAgainButton" type="button">Begin another passage</button>
     </div>
   </div>

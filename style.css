@@ -36,6 +36,21 @@ body::before {
   mask-image: linear-gradient(to bottom, black, transparent);
 }
 
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 12% 18%, rgba(255,191,105,.07), transparent 22rem),
+    radial-gradient(circle at 88% 78%, rgba(227,161,197,.08), transparent 24rem);
+  animation: atmosphereShift 8s ease-in-out infinite alternate;
+}
+@keyframes atmosphereShift {
+  from { opacity: .35; transform: scale(1); }
+  to { opacity: .9; transform: scale(1.03); }
+}
+
 button { font: inherit; }
 
 .game-shell {
@@ -110,6 +125,35 @@ h1 span { color: var(--gold); }
   font-size: 14px;
   line-height: 1.75;
 }
+
+.quick-guide {
+  display: grid;
+  gap: 10px;
+  margin: 18px 0 6px;
+  padding: 0;
+  list-style: none;
+}
+.quick-guide li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #d7ccdf;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.quick-guide b {
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(245,216,139,.45);
+  border-radius: 50%;
+  color: var(--gold);
+  background: rgba(245,216,139,.07);
+  font-family: "Cinzel", serif;
+}
+.quick-guide strong { color: #fff; }
 
 .progress { margin: 24px 0; }
 .progress > span {

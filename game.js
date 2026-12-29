@@ -41,6 +41,8 @@ let hazardTimerHandle = null;
 let hazardPositions = [];
 let axisOffset = { x: 0, y: 0 };
 let simultaneousActivation = 0;
+let visualFrame = 0;
+let animationHandle = null;
 const CANVAS_SIZE = 480;
 const TILE_SIZE = 78;
 const GRID_OFFSET = (CANVAS_SIZE - SIZE * TILE_SIZE) / 2;
@@ -318,17 +320,6 @@ function drawMirrorShard() {
   });
   context.restore();
 
-  context.save();
-  context.translate(center + axisOffset.x * 12, center + axisOffset.y * 12);
-  context.setLineDash([3, 8]);
-  context.strokeStyle = "rgba(227,161,197,.22)";
-  context.beginPath();
-  context.moveTo(-200, 0);
-  context.lineTo(200, 0);
-  context.moveTo(0, -200);
-  context.lineTo(0, 200);
-  context.stroke();
-  context.restore();
 }
 
 function drawHazards() {
@@ -355,6 +346,7 @@ function drawHazards() {
 
 function drawRoseWindow() {
   const center = CANVAS_SIZE / 2;
+  const shimmer = (Math.sin(performance.now() / 950) + 1) / 2;
   context.save();
   context.translate(center, center);
 
@@ -379,7 +371,37 @@ function drawRoseWindow() {
     context.fill();
     context.stroke();
     context.restore();
+
+    context.save();
+    context.translate(center + axisOffset.x * 12, center + axisOffset.y * 12);
+    context.setLineDash([3, 8]);
+    context.strokeStyle = "rgba(227,161,197,.22)";
+    context.beginPath();
+    context.moveTo(-200, 0);
+    context.lineTo(200, 0);
+    context.moveTo(0, -200);
+    context.lineTo(0, 200);
+    context.stroke();
+    context.restore();
   }
+
+  context.save();
+  context.rotate(performance.now() / 14000);
+  BEAM_COLORS.forEach((color, index) => {
+    context.save();
+    context.rotate(index * Math.PI / 2.5);
+    context.strokeStyle = color;
+    context.globalAlpha = .035 + shimmer * .045;
+    context.lineWidth = 18;
+    context.shadowColor = color;
+    context.shadowBlur = 24;
+    context.beginPath();
+    context.moveTo(0, 0);
+    context.lineTo(0, -218);
+    context.stroke();
+    context.restore();
+  });
+  context.restore();
 
   context.strokeStyle = "rgba(245,216,139,.24)";
   context.lineWidth = 1;
@@ -428,6 +450,37 @@ function drawTile(tile) {
   context.stroke();
   context.restore();
 
+  if (tile.target) {
+    const pulse = 14 + (Math.sin(performance.now() / 260 + tile.x) + 1) * 5;
+    context.save();
+    context.translate(x + TILE_SIZE / 2, y + TILE_SIZE / 2);
+
+    if (tile.target) {
+      context.beginPath();
+      context.moveTo(0, -30);
+      context.lineTo(30, 0);
+      context.lineTo(0, 30);
+      context.lineTo(-30, 0);
+      context.closePath();
+      context.fillStyle = tile.energized ? "rgba(255,244,168,.18)" : "rgba(244,166,202,.12)";
+      context.strokeStyle = tile.energized ? "#fff4a8" : "#f4a6ca";
+      context.lineWidth = tile.energized ? 3 : 2;
+      context.shadowColor = tile.energized ? "#ffbf69" : "#f4a6ca";
+      context.shadowBlur = tile.energized ? 18 : 8;
+      context.fill();
+      context.stroke();
+      context.shadowBlur = 0;
+    }
+    context.beginPath();
+    context.arc(0, 0, pulse, 0, Math.PI * 2);
+    context.strokeStyle = tile.energized ? "#fff4a8" : "rgba(244,166,202,.32)";
+    context.lineWidth = tile.energized ? 3 : 1;
+    context.shadowColor = tile.energized ? "#ffbf69" : "#f4a6ca";
+    context.shadowBlur = tile.energized ? 22 : 8;
+    context.stroke();
+    context.restore();
+  }
+
   context.save();
   context.translate(x + TILE_SIZE / 2, y + TILE_SIZE / 2);
 
@@ -467,24 +520,6 @@ function drawTile(tile) {
       context.restore();
     }
 
-    function startTideCycle() {
-      clearInterval(tideTimerHandle);
-      tideTimerHandle = setInterval(() => {
-        tideSeconds -= 1;
-        if (tideSeconds <= 0) {
-          tidePhase = tidePhase === "flood" ? "ebb" : "flood";
-          tideSeconds = 12;
-          tiles.filter(tile => tile.adaptive).forEach(tile => {
-            tile.rotation = (tile.rotation + (tidePhase === "flood" ? 1 : 3)) % 4;
-            tile.connections = rotateConnections(tile.solution, tile.rotation);
-          });
-          statusText.textContent = `${tidePhase === "flood" ? "Flood" : "Ebb"} tide reverses the sunlight current.`;
-        }
-        tideName.textContent = `${tidePhase === "flood" ? "Flood" : "Ebb"} tide`;
-        tideTimer.textContent = `${tideSeconds}s`;
-        update();
-      }, 1000);
-    }
   } else {
     context.rotate(tile.rotation * Math.PI / 2);
     if (active) {
@@ -536,6 +571,7 @@ function drawTile(tile) {
 
 function drawSunlightBeams(tile) {
   const color = BEAM_COLORS[(tile.x * 3 + tile.y * 2) % BEAM_COLORS.length];
+  const shimmer = 0.72 + (Math.sin(performance.now() / 180 + tile.x * 0.7) + 1) * 0.14;
   if (tile.incomingDirection) {
     const [dx, dy] = DIRECTIONS[tile.incomingDirection];
     context.save();
@@ -560,7 +596,7 @@ function drawSunlightBeams(tile) {
     context.strokeStyle = BEAM_COLORS[(index + tile.x + tile.y) % BEAM_COLORS.length];
     context.shadowColor = color;
     context.shadowBlur = 13;
-    context.lineWidth = index === 0 ? 5 : 3;
+    context.lineWidth = (index === 0 ? 5 : 3) * shimmer;
     context.beginPath();
     context.moveTo(0, 0);
     context.lineTo(dx * 31, dy * 31);
@@ -589,8 +625,15 @@ function drawSunlightBeams(tile) {
   context.fillStyle = "#fff7ca";
   context.shadowColor = color;
   context.shadowBlur = 18;
+  context.globalAlpha = shimmer;
   context.fill();
+  context.globalAlpha = 1;
   context.shadowBlur = 0;
+}
+
+function animateVisualEffects() {
+  visualFrame = requestAnimationFrame(animateVisualEffects);
+  render();
 }
 
 function drawSymbol(symbol, color, size) {
@@ -603,15 +646,34 @@ function drawSymbol(symbol, color, size) {
   context.fillText(symbol, 0, 0);
 }
 
+function startTideCycle() {
+  clearInterval(tideTimerHandle);
+  tideTimerHandle = setInterval(() => {
+    tideSeconds -= 1;
+    if (tideSeconds <= 0) {
+      tidePhase = tidePhase === "flood" ? "ebb" : "flood";
+      tideSeconds = 12;
+      tiles.filter(tile => tile.adaptive).forEach(tile => {
+        tile.rotation = (tile.rotation + (tidePhase === "flood" ? 1 : 3)) % 4;
+        tile.connections = rotateConnections(tile.solution, tile.rotation);
+      });
+      statusText.textContent = `${tidePhase === "flood" ? "Flood" : "Ebb"} tide reverses the sunlight current.`;
+    }
+    tideName.textContent = `${tidePhase === "flood" ? "Flood" : "Ebb"} tide`;
+    tideTimer.textContent = `${tideSeconds}s`;
+    update();
+  }, 1000);
+}
+
 function update() {
   const stars = propagateLight();
   render();
 
-  const count = stars.size;
-  starCount.textContent = count;
-  progressFill.style.width = `${(count / 3) * 100}%`;
-
   const receivers = tiles.filter(tile => tile.target);
+  const count = receivers.filter(tile => tile.energized).length;
+  starCount.textContent = count;
+  progressFill.style.width = `${(count / receivers.length) * 100}%`;
+
   const allReceiversLit = receivers.length > 0 &&
     receivers.every(tile => tile.energized) &&
     simultaneousActivation === receivers.length;
@@ -683,7 +745,7 @@ function revealHint() {
   hintTile = tile;
   hintUntil = performance.now() + 2200;
   update();
-  statusText.textContent = "An old enchantment turns one pane for you.";
+  statusText.textContent = "A useful shard is now aligned. Look for glowing light paths.";
 }
 
 function boardCoordinates(event) {
@@ -870,7 +932,7 @@ function startGame() {
   tideSeconds = 12;
   createTiles();
   update();
-  statusText.textContent = "Twin sunlight sources are waiting...";
+  statusText.textContent = "Start by clicking a glass shard to rotate it.";
   tideName.textContent = "Flood tide";
   tideTimer.textContent = "12s";
 }
@@ -883,3 +945,4 @@ startGame();
 resizeCanvas();
 startTideCycle();
 startHazardCycle();
+animationHandle = requestAnimationFrame(animateVisualEffects);
