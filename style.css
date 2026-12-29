@@ -155,6 +155,37 @@ h1 span { color: var(--gold); }
 .legend-sigil.target { color: #f4a6ca; }
 
 .controls { display: grid; gap: 10px; margin-top: auto; padding-top: 28px; }
+.mirror-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(255,255,255,.1);
+}
+.mirror-controls p {
+  margin: 0;
+  color: #bbaec9;
+  font-size: 12px;
+  letter-spacing: .06em;
+}
+.mirror-options { display: flex; gap: 6px; }
+.mirror-options button {
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  color: #d9cce5;
+  border: 1px solid rgba(245,216,139,.28);
+  background: rgba(255,255,255,.04);
+  font-size: 18px;
+}
+.mirror-options button[aria-pressed="true"] {
+  color: #21132f;
+  border-color: var(--gold);
+  background: linear-gradient(135deg, #f5dda0, #d9af67);
+  box-shadow: 0 0 16px rgba(245,216,139,.22);
+}
 button {
   border: 1px solid rgba(245,216,139,.55);
   border-radius: 10px;

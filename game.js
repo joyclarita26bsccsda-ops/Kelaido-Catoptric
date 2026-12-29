@@ -21,12 +21,14 @@ const hintButton = document.querySelector("#hintButton");
 const resetButton = document.querySelector("#resetButton");
 const playAgainButton = document.querySelector("#playAgainButton");
 const winOverlay = document.querySelector("#winOverlay");
+const mirrorButtons = [...document.querySelectorAll("[data-mirror]")];
 
 let tiles = [];
 let won = false;
 let hintTile = null;
 let hintUntil = 0;
 let selectedTile = { x: 0, y: 0 };
+let mirrorMode = "horizontal";
 const CANVAS_SIZE = 480;
 const TILE_SIZE = 78;
 const GRID_OFFSET = (CANVAS_SIZE - SIZE * TILE_SIZE) / 2;
@@ -145,6 +147,24 @@ function render() {
   context.clearRect(0, 0, CANVAS_SIZE, CANVAS_SIZE);
   drawRoseWindow();
   tiles.forEach(drawTile);
+  drawMirrorShard();
+}
+
+function drawMirrorShard() {
+  const partners = mirrorPartners(selectedTile.x, selectedTile.y);
+  if (partners.length < 2) return;
+  context.save();
+  context.strokeStyle = "rgba(245,216,139,.24)";
+  context.setLineDash([4, 5]);
+  context.lineWidth = 1;
+  partners.forEach(partner => {
+    const x = GRID_OFFSET + partner.x * TILE_SIZE + TILE_SIZE / 2;
+    const y = GRID_OFFSET + partner.y * TILE_SIZE + TILE_SIZE / 2;
+    context.beginPath();
+    context.arc(x, y, 38, 0, Math.PI * 2);
+    context.stroke();
+  });
+  context.restore();
 }
 
 function drawRoseWindow() {
@@ -299,10 +319,31 @@ function update() {
   }
 }
 
+function mirrorPartners(x, y) {
+  const candidates = [{ x, y }];
+  if (mirrorMode === "horizontal") candidates.push({ x: SIZE - 1 - x, y });
+  if (mirrorMode === "vertical") candidates.push({ x, y: SIZE - 1 - y });
+  if (mirrorMode === "diagonal") {
+    candidates.push({ x: SIZE - 1 - x, y });
+    candidates.push({ x, y: SIZE - 1 - y });
+    candidates.push({ x: SIZE - 1 - x, y: SIZE - 1 - y });
+  }
+  return candidates.filter((item, index) =>
+    candidates.findIndex(other => other.x === item.x && other.y === item.y) === index
+  );
+}
+
 function rotateTile(tile) {
   if (won) return;
-  tile.rotation = (tile.rotation + 1) % 4;
-  tile.connections = rotateConnections(tile.solution, tile.rotation);
+  const partners = mirrorPartners(tile.x, tile.y);
+  partners.forEach(partner => {
+    const shard = tiles[partner.y * SIZE + partner.x];
+    if (shard.source || shard.target) return;
+    const reflected = partner.x !== tile.x && partner.y !== tile.y;
+    const direction = mirrorMode === "diagonal" && reflected ? 1 : partner.x === tile.x && partner.y === tile.y ? 1 : -1;
+    shard.rotation = (shard.rotation + direction + 4) % 4;
+    shard.connections = rotateConnections(shard.solution, shard.rotation);
+  });
   update();
 }
 
@@ -314,8 +355,13 @@ function revealHint() {
     return;
   }
   const tile = incorrect[Math.floor(Math.random() * incorrect.length)];
-  tile.rotation = 0;
-  tile.connections = [...tile.solution];
+  const partners = mirrorPartners(tile.x, tile.y);
+  partners.forEach(partner => {
+    const shard = tiles[partner.y * SIZE + partner.x];
+    if (shard.source || shard.target) return;
+    shard.rotation = 0;
+    shard.connections = [...shard.solution];
+  });
   hintTile = tile;
   hintUntil = performance.now() + 2200;
   update();
@@ -336,7 +382,9 @@ board.addEventListener("pointerdown", event => {
   const y = Math.floor((point.y - GRID_OFFSET) / TILE_SIZE);
   if (x < 0 || x >= SIZE || y < 0 || y >= SIZE) return;
   const tile = tiles[y * SIZE + x];
+  selectedTile = { x, y };
   if (!tile.source && !tile.target) rotateTile(tile);
+  else render();
 });
 
 board.addEventListener("keydown", event => {
@@ -361,11 +409,22 @@ board.addEventListener("keydown", event => {
   render();
 });
 
+mirrorButtons.forEach(button => {
+  button.addEventListener("click", () => {
+    mirrorMode = button.dataset.mirror;
+    mirrorButtons.forEach(option => option.setAttribute("aria-pressed", option === button ? "true" : "false"));
+    statusText.textContent = `${mirrorMode[0].toUpperCase()}${mirrorMode.slice(1)} mirror shard is active.`;
+    render();
+  });
+});
+
 window.addEventListener("resize", resizeCanvas);
 
 function startGame() {
   won = false;
   winOverlay.hidden = true;
+  selectedTile = { x: 0, y: 0 };
+  hintTile = null;
   createTiles();
   update();
   statusText.textContent = "The panes are waiting...";

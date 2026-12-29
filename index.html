@@ -42,6 +42,14 @@
           <button id="hintButton" type="button"><span>✦</span> Reveal a facet</button>
           <button id="resetButton" type="button" class="secondary">Begin again</button>
         </div>
+        <div class="mirror-controls" aria-label="Symmetry shard controls">
+          <p>Mirror shard</p>
+          <div class="mirror-options" role="group" aria-label="Mirror axis">
+            <button type="button" data-mirror="horizontal" aria-pressed="true">↔</button>
+            <button type="button" data-mirror="vertical" aria-pressed="false">↕</button>
+            <button type="button" data-mirror="diagonal" aria-pressed="false">⤢</button>
+          </div>
+        </div>
         <p id="status" class="status" aria-live="polite">The panes are waiting...</p>
       </aside>
 
@@ -52,7 +60,7 @@
           </div>
           <canvas id="board" class="board" role="application" aria-label="Stained-glass rotation puzzle. Click panes to turn them clockwise." tabindex="0"></canvas>
         </div>
-        <p class="board-tip">Click a pane to turn it clockwise</p>
+        <p class="board-tip">Click a pane to turn it clockwise · mirrored shards move together</p>
       </div>
     </section>
 
