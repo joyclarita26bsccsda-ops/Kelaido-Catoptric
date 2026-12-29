@@ -154,6 +154,7 @@ h1 span { color: var(--gold); }
 .legend-sigil.source { color: #9ff4ec; }
 .legend-sigil.target { color: #f4a6ca; }
 .legend-sigil.receiver { color: #ffbf69; }
+.legend-sigil.hazard { color: #ff6f91; }
 
 .tide-status {
   display: flex;

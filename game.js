@@ -37,6 +37,9 @@ let dragState = null;
 let tidePhase = "flood";
 let tideSeconds = 12;
 let tideTimerHandle = null;
+let hazardTimerHandle = null;
+let hazardPositions = [];
+let axisOffset = { x: 0, y: 0 };
 const CANVAS_SIZE = 480;
 const TILE_SIZE = 78;
 const GRID_OFFSET = (CANVAS_SIZE - SIZE * TILE_SIZE) / 2;
@@ -107,6 +110,12 @@ function createTiles() {
       tile.adaptive = (tile.x + tile.y) % 3 === 0;
     }
   });
+
+  hazardPositions = [
+    { x: 1, y: 0, phase: 0 },
+    { x: 3, y: 4, phase: 1 }
+  ];
+  axisOffset = { x: 1, y: 0 };
 }
 
 function rotateDirection(direction, steps) {
@@ -167,6 +176,7 @@ function propagateLight() {
     source.sourceActive = reversing ? source.x === SIZE - 1 : source.x === 0;
     source.connections = [source.sourceActive ? (reversing ? "W" : "E") : "E"];
   });
+  const blocked = new Set(hazardPositions.map(hazard => key(hazard.x, hazard.y)));
   const queue = [
     { x: reversing ? SIZE - 1 : 0, y: 2, entry: reversing ? "W" : "E", beam: BEAM_COLORS[1] },
     { x: reversing ? SIZE - 1 : 0, y: 4, entry: reversing ? "W" : "E", beam: BEAM_COLORS[2] }
@@ -180,6 +190,10 @@ function propagateLight() {
     const cellKey = `${key(current.x, current.y)}:${current.beam}`;
     if (seen.has(cellKey) || current.x < 0 || current.x >= SIZE || current.y < 0 || current.y >= SIZE) continue;
     seen.add(cellKey);
+    if (blocked.has(key(current.x, current.y))) {
+      tile.energized = false;
+      continue;
+    }
 
     if (tile.source && tile.sourceActive) {
       tile.energized = true;
@@ -221,6 +235,7 @@ function render() {
   context.clearRect(0, 0, CANVAS_SIZE, CANVAS_SIZE);
   drawRoseWindow();
   tiles.forEach(drawTile);
+  drawHazards();
   drawMirrorShard();
 }
 
@@ -239,6 +254,40 @@ function drawMirrorShard() {
     context.stroke();
   });
   context.restore();
+
+  context.save();
+  context.translate(center + axisOffset.x * 12, center + axisOffset.y * 12);
+  context.setLineDash([3, 8]);
+  context.strokeStyle = "rgba(227,161,197,.22)";
+  context.beginPath();
+  context.moveTo(-200, 0);
+  context.lineTo(200, 0);
+  context.moveTo(0, -200);
+  context.lineTo(0, 200);
+  context.stroke();
+  context.restore();
+}
+
+function drawHazards() {
+  hazardPositions.forEach(hazard => {
+    const x = GRID_OFFSET + hazard.x * TILE_SIZE + TILE_SIZE / 2;
+    const y = GRID_OFFSET + hazard.y * TILE_SIZE + TILE_SIZE / 2;
+    context.save();
+    context.translate(x, y);
+    context.rotate(performance.now() / 420 + hazard.phase);
+    context.fillStyle = "rgba(255,111,145,.18)";
+    context.strokeStyle = "#ff6f91";
+    context.shadowColor = "#ff6f91";
+    context.shadowBlur = 14;
+    context.beginPath();
+    context.moveTo(0, -28);
+    context.lineTo(24, 22);
+    context.lineTo(-24, 22);
+    context.closePath();
+    context.fill();
+    context.stroke();
+    context.restore();
+  });
 }
 
 function drawRoseWindow() {
@@ -516,12 +565,14 @@ function update() {
 
 function mirrorPartners(x, y) {
   const candidates = [{ x, y }];
-  if (mirrorMode === "horizontal") candidates.push({ x: SIZE - 1 - x, y });
-  if (mirrorMode === "vertical") candidates.push({ x, y: SIZE - 1 - y });
+  const shiftedX = Math.max(0, Math.min(SIZE - 1, SIZE - 1 - x + axisOffset.x));
+  const shiftedY = Math.max(0, Math.min(SIZE - 1, SIZE - 1 - y + axisOffset.y));
+  if (mirrorMode === "horizontal") candidates.push({ x: shiftedX, y });
+  if (mirrorMode === "vertical") candidates.push({ x, y: shiftedY });
   if (mirrorMode === "diagonal") {
-    candidates.push({ x: SIZE - 1 - x, y });
-    candidates.push({ x, y: SIZE - 1 - y });
-    candidates.push({ x: SIZE - 1 - x, y: SIZE - 1 - y });
+    candidates.push({ x: shiftedX, y });
+    candidates.push({ x, y: shiftedY });
+    candidates.push({ x: shiftedX, y: shiftedY });
   }
   return candidates.filter((item, index) =>
     candidates.findIndex(other => other.x === item.x && other.y === item.y) === index
@@ -530,6 +581,10 @@ function mirrorPartners(x, y) {
 
 function rotateTile(tile) {
   if (won) return;
+  if (hazardPositions.some(hazard => hazard.x === tile.x && hazard.y === tile.y)) {
+    statusText.textContent = "A moving hazard blocks that shard.";
+    return;
+  }
   const partners = mirrorPartners(tile.x, tile.y);
   partners.forEach(partner => {
     const shard = tiles[partner.y * SIZE + partner.x];
@@ -618,6 +673,29 @@ function moveShardTo(source, destination) {
   selectedTile = { x: source.x, y: source.y };
   statusText.textContent = "Mirror shard moved with the mouse.";
   update();
+}
+
+function startHazardCycle() {
+  clearInterval(hazardTimerHandle);
+  hazardTimerHandle = setInterval(() => {
+    if (won) return;
+    hazardPositions = hazardPositions.map(hazard => {
+      const options = [
+        { x: Math.max(0, hazard.x - 1), y: hazard.y },
+        { x: Math.min(SIZE - 1, hazard.x + 1), y: hazard.y },
+        { x: hazard.x, y: Math.max(0, hazard.y - 1) },
+        { x: hazard.x, y: Math.min(SIZE - 1, hazard.y + 1) }
+      ].filter(position => !tiles[position.y * SIZE + position.x].source &&
+        !tiles[position.y * SIZE + position.x].target);
+      return options.length ? { ...options[Math.floor(Math.random() * options.length)], phase: hazard.phase } : hazard;
+    });
+    axisOffset = {
+      x: axisOffset.x === 0 ? 1 : 0,
+      y: axisOffset.y === 0 ? 1 : 0
+    };
+    statusText.textContent = "Hazards shift; the symmetry axis fractures!";
+    update();
+  }, 4200);
 }
 
 board.addEventListener("pointerdown", event => {
@@ -736,3 +814,4 @@ playAgainButton.addEventListener("click", startGame);
 startGame();
 resizeCanvas();
 startTideCycle();
+startHazardCycle();
