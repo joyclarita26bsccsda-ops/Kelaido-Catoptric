@@ -293,6 +293,11 @@ button.secondary {
   touch-action: manipulation;
   cursor: pointer;
 }
+.board:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 5px;
+  box-shadow: 0 0 30px rgba(245,216,139,.28);
+}
 
 .board-tip { margin: 16px 0 0; text-align: center; color: #877991; font-size: 12px; }
 footer {

@@ -422,6 +422,30 @@ function boardCoordinates(event) {
   };
 }
 
+function repositionShard(dx, dy) {
+  const tile = tiles[selectedTile.y * SIZE + selectedTile.x];
+  if (tile.source || tile.target) return;
+
+  const nextX = Math.max(0, Math.min(SIZE - 1, tile.x + dx));
+  const nextY = Math.max(0, Math.min(SIZE - 1, tile.y + dy));
+  const destination = tiles[nextY * SIZE + nextX];
+  if (destination.source || destination.target) {
+    statusText.textContent = "The moon source and crystal altar cannot be moved.";
+    return;
+  }
+
+  const sourceIndex = tile.y * SIZE + tile.x;
+  const destinationIndex = destination.y * SIZE + destination.x;
+  [tiles[sourceIndex], tiles[destinationIndex]] = [tiles[destinationIndex], tiles[sourceIndex]];
+  tile.x = nextX;
+  tile.y = nextY;
+  destination.x = selectedTile.x;
+  destination.y = selectedTile.y;
+  selectedTile = { x: nextX, y: nextY };
+  statusText.textContent = "Symmetry shard repositioned.";
+  update();
+}
+
 board.addEventListener("pointerdown", event => {
   const point = boardCoordinates(event);
   const x = Math.floor((point.x - GRID_OFFSET) / TILE_SIZE);
@@ -440,15 +464,23 @@ board.addEventListener("keydown", event => {
     ArrowUp: [0, -1],
     ArrowDown: [0, 1]
   };
+  if (event.key === "Tab") return;
   if (moves[event.key]) {
     event.preventDefault();
     const [dx, dy] = moves[event.key];
-    selectedTile.x = Math.max(0, Math.min(SIZE - 1, selectedTile.x + dx));
-    selectedTile.y = Math.max(0, Math.min(SIZE - 1, selectedTile.y + dy));
+    if (event.shiftKey) {
+      repositionShard(dx, dy);
+    } else {
+      selectedTile.x = Math.max(0, Math.min(SIZE - 1, selectedTile.x + dx));
+      selectedTile.y = Math.max(0, Math.min(SIZE - 1, selectedTile.y + dy));
+    }
   } else if (event.key === "Enter" || event.key === " ") {
     event.preventDefault();
     const tile = tiles[selectedTile.y * SIZE + selectedTile.x];
     if (!tile.source && !tile.target) rotateTile(tile);
+  } else if (event.key === "Escape") {
+    event.preventDefault();
+    statusText.textContent = "Shard repositioning cancelled.";
   } else {
     return;
   }
