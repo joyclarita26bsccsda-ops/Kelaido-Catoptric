@@ -43,6 +43,7 @@ let axisOffset = { x: 0, y: 0 };
 let simultaneousActivation = 0;
 let visualFrame = 0;
 let animationHandle = null;
+let controlAnimation = null;
 const CANVAS_SIZE = 480;
 const TILE_SIZE = 78;
 const GRID_OFFSET = (CANVAS_SIZE - SIZE * TILE_SIZE) / 2;
@@ -521,7 +522,7 @@ function drawTile(tile) {
     }
 
   } else {
-    context.rotate(tile.rotation * Math.PI / 2);
+    context.rotate(animateRotation(tile) * Math.PI / 2);
     if (active) {
       drawSunlightBeams(tile);
     } else {
@@ -716,6 +717,7 @@ function rotateTile(tile) {
     return;
   }
   const partners = mirrorPartners(tile.x, tile.y);
+  controlAnimation = { tile, start: performance.now() };
   partners.forEach(partner => {
     const shard = tiles[partner.y * SIZE + partner.x];
     if (shard.source || shard.target) return;
@@ -725,6 +727,13 @@ function rotateTile(tile) {
     shard.connections = rotateConnections(shard.solution, shard.rotation);
   });
   update();
+}
+
+function animateRotation(tile) {
+  if (!controlAnimation || controlAnimation.tile !== tile) return tile.rotation;
+  const progress = Math.min(1, (performance.now() - controlAnimation.start) / 220);
+  if (progress === 1) controlAnimation = null;
+  return tile.rotation - 1 + progress;
 }
 
 function revealHint() {
@@ -859,6 +868,10 @@ board.addEventListener("pointermove", event => {
   board.classList.toggle("drop-target", Boolean(destination && !destination.source && !destination.target));
 });
 
+board.addEventListener("pointerleave", event => {
+  if (!dragState) board.classList.remove("drop-target");
+});
+
 board.addEventListener("pointerup", event => {
   if (!dragState || dragState.pointerId !== event.pointerId) return;
   const point = boardCoordinates(event);
@@ -911,6 +924,13 @@ board.addEventListener("keydown", event => {
   }
   render();
 });
+
+board.addEventListener("wheel", event => {
+  if (event.ctrlKey || event.metaKey) return;
+  event.preventDefault();
+  const tile = tiles[selectedTile.y * SIZE + selectedTile.x];
+  if (!tile.source && !tile.target) rotateTile(tile);
+}, { passive: false });
 
 mirrorButtons.forEach(button => {
   button.addEventListener("click", () => {
