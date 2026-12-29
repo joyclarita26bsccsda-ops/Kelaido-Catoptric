@@ -185,60 +185,112 @@ button.secondary {
   place-content: center;
   padding: 36px;
   background:
-    radial-gradient(circle at center, rgba(93,57,130,.24), transparent 58%);
+    radial-gradient(circle at center, rgba(93,57,130,.32), transparent 58%);
 }
 .board-frame {
   position: relative;
-  padding: 14px;
+  width: min(565px, 68vw);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  padding: 46px;
   border: 1px solid rgba(245,216,139,.38);
-  border-radius: 18px;
-  background: #110819;
-  box-shadow: 0 0 0 7px rgba(245,216,139,.035), 0 24px 60px rgba(0,0,0,.48);
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, transparent 62%, rgba(245,216,139,.08) 62.5%, transparent 63.5%),
+    conic-gradient(from 22.5deg,
+      rgba(245,216,139,.16), rgba(114,214,209,.08), rgba(227,161,197,.14),
+      rgba(245,216,139,.16), rgba(114,214,209,.08), rgba(227,161,197,.14),
+      rgba(245,216,139,.16));
+  box-shadow:
+    0 0 0 7px rgba(245,216,139,.035),
+    0 0 0 15px rgba(245,216,139,.025),
+    0 24px 60px rgba(0,0,0,.48);
 }
 .board-frame::before, .board-frame::after {
   content: "";
   position: absolute;
-  width: 18px;
-  height: 18px;
-  border-color: var(--gold);
-  opacity: .7;
+  inset: 11px;
+  border: 1px solid rgba(245,216,139,.27);
+  border-radius: 50%;
+  pointer-events: none;
 }
-.board-frame::before { top: 6px; left: 6px; border-top: 1px solid; border-left: 1px solid; }
-.board-frame::after { right: 6px; bottom: 6px; border-right: 1px solid; border-bottom: 1px solid; }
+.board-frame::after {
+  inset: 28px;
+  border-style: dashed;
+  opacity: .4;
+}
+
+.rose-orbit {
+  position: absolute;
+  inset: 21px;
+  border-radius: 50%;
+  pointer-events: none;
+}
+.rose-orbit i {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 26px;
+  height: 48%;
+  transform-origin: 50% 0;
+  border: 1px solid rgba(245,216,139,.22);
+  border-radius: 50% 50% 8% 8%;
+  background: linear-gradient(to bottom, rgba(245,216,139,.13), transparent 70%);
+  clip-path: polygon(50% 0, 100% 35%, 74% 100%, 26% 100%, 0 35%);
+}
+.rose-orbit i:nth-child(1) { transform: translate(-50%, 0) rotate(22.5deg); }
+.rose-orbit i:nth-child(2) { transform: translate(-50%, 0) rotate(67.5deg); }
+.rose-orbit i:nth-child(3) { transform: translate(-50%, 0) rotate(112.5deg); }
+.rose-orbit i:nth-child(4) { transform: translate(-50%, 0) rotate(157.5deg); }
+.rose-orbit i:nth-child(5) { transform: translate(-50%, 0) rotate(202.5deg); }
+.rose-orbit i:nth-child(6) { transform: translate(-50%, 0) rotate(247.5deg); }
+.rose-orbit i:nth-child(7) { transform: translate(-50%, 0) rotate(292.5deg); }
+.rose-orbit i:nth-child(8) { transform: translate(-50%, 0) rotate(337.5deg); }
 
 .board {
   display: grid;
-  grid-template-columns: repeat(5, clamp(64px, 9vw, 92px));
-  grid-template-rows: repeat(5, clamp(64px, 9vw, 92px));
-  gap: 5px;
-  padding: 5px;
-  background: #06040b;
-  border: 1px solid #372346;
-  border-radius: 10px;
+  position: relative;
+  z-index: 2;
+  grid-template-columns: repeat(5, clamp(57px, 7.1vw, 82px));
+  grid-template-rows: repeat(5, clamp(57px, 7.1vw, 82px));
+  gap: 4px;
+  padding: 9px;
+  border: 1px solid rgba(245,216,139,.36);
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, rgba(245,216,139,.12), transparent 28%),
+    #080510;
+  box-shadow: inset 0 0 34px #000, 0 0 24px rgba(157,121,202,.18);
+  transform: rotate(45deg);
+  aspect-ratio: 1;
 }
 
 .tile {
   position: relative;
-  border: 1px solid rgba(255,255,255,.13);
-  border-radius: 5px;
+  border: 1px solid rgba(255,255,255,.16);
+  border-radius: 28% 28% 42% 42%;
   padding: 0;
   overflow: hidden;
   background:
-    linear-gradient(135deg, rgba(124,81,155,.28), rgba(33,27,62,.66)),
+    linear-gradient(135deg, rgba(124,81,155,.38), rgba(33,27,62,.66)),
     #1a1028;
   box-shadow: inset 0 0 18px rgba(0,0,0,.55);
   transition: transform .22s ease, filter .22s ease, box-shadow .22s ease;
+  transform: rotate(-45deg);
 }
 .tile::before {
   content: "";
   position: absolute;
   inset: 8px;
   clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
-  border: 1px solid rgba(255,255,255,.08);
-  background: linear-gradient(135deg, rgba(255,255,255,.07), transparent);
+  border: 1px solid rgba(255,255,255,.13);
+  background:
+    linear-gradient(45deg, transparent 48%, rgba(245,216,139,.12) 49%, rgba(245,216,139,.12) 51%, transparent 52%),
+    linear-gradient(-45deg, transparent 48%, rgba(114,214,209,.1) 49%, rgba(114,214,209,.1) 51%, transparent 52%);
 }
-.tile:hover { filter: brightness(1.18); transform: translateY(-2px); }
-.tile:active { transform: scale(.96); }
+.tile:hover { filter: brightness(1.18); transform: rotate(-45deg) translateY(-2px); }
+.tile:active { transform: rotate(-45deg) scale(.96); }
 .tile .facet {
   position: absolute;
   inset: 0;
@@ -309,7 +361,7 @@ button.secondary {
   place-items: center;
   font-size: 30px;
   color: #9ff4ec;
-  background: radial-gradient(circle, rgba(114,214,209,.28), #20122e 70%);
+  background: radial-gradient(circle, rgba(114,214,209,.36), #20122e 70%);
   cursor: default;
 }
 .tile.target-tile { color: #f4a6ca; background: radial-gradient(circle, rgba(227,161,197,.28), #20122e 70%); }
@@ -362,7 +414,8 @@ footer {
   .mission-panel { border-right: 0; border-bottom: 1px solid rgba(255,255,255,.1); }
   .controls { grid-template-columns: 1fr 1fr; }
   .board-wrap { padding: 26px 10px; }
-  .board { grid-template-columns: repeat(5, clamp(52px, 17vw, 78px)); grid-template-rows: repeat(5, clamp(52px, 17vw, 78px)); }
+  .board-frame { width: min(520px, 94vw); padding: 34px; }
+  .board { grid-template-columns: repeat(5, clamp(48px, 13.5vw, 72px)); grid-template-rows: repeat(5, clamp(48px, 13.5vw, 72px)); }
   footer { gap: 20px; }
 }
 
@@ -371,6 +424,6 @@ footer {
   .sigil { width: 44px; height: 44px; font-size: 21px; }
   .mission-panel { padding: 28px 20px; }
   .controls { grid-template-columns: 1fr; }
-  .board-frame { padding: 9px; }
-  .board { gap: 3px; grid-template-columns: repeat(5, 55px); grid-template-rows: repeat(5, 55px); }
+  .board-frame { width: 94vw; padding: 28px; }
+  .board { gap: 3px; grid-template-columns: repeat(5, 48px); grid-template-rows: repeat(5, 48px); }
 }
