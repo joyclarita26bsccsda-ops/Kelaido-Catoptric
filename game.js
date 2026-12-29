@@ -30,6 +30,7 @@ let hintTile = null;
 let hintUntil = 0;
 let selectedTile = { x: 0, y: 0 };
 let mirrorMode = "horizontal";
+let dragState = null;
 const CANVAS_SIZE = 480;
 const TILE_SIZE = 78;
 const GRID_OFFSET = (CANVAS_SIZE - SIZE * TILE_SIZE) / 2;
@@ -422,6 +423,13 @@ function boardCoordinates(event) {
   };
 }
 
+function tileAtPoint(point) {
+  const x = Math.floor((point.x - GRID_OFFSET) / TILE_SIZE);
+  const y = Math.floor((point.y - GRID_OFFSET) / TILE_SIZE);
+  if (x < 0 || x >= SIZE || y < 0 || y >= SIZE) return null;
+  return tiles[y * SIZE + x];
+}
+
 function repositionShard(dx, dy) {
   const tile = tiles[selectedTile.y * SIZE + selectedTile.x];
   if (tile.source || tile.target) return;
@@ -446,15 +454,76 @@ function repositionShard(dx, dy) {
   update();
 }
 
+function moveShardTo(source, destination) {
+  if (source.source || source.target || destination.source || destination.target) {
+    statusText.textContent = "The moon source and crystal altar cannot be moved.";
+    return;
+  }
+  const sourceIndex = source.y * SIZE + source.x;
+  const destinationIndex = destination.y * SIZE + destination.x;
+  [tiles[sourceIndex], tiles[destinationIndex]] = [tiles[destinationIndex], tiles[sourceIndex]];
+  const sourcePosition = { x: source.x, y: source.y };
+  source.x = destination.x;
+  source.y = destination.y;
+  destination.x = sourcePosition.x;
+  destination.y = sourcePosition.y;
+  selectedTile = { x: source.x, y: source.y };
+  statusText.textContent = "Mirror shard moved with the mouse.";
+  update();
+}
+
 board.addEventListener("pointerdown", event => {
   const point = boardCoordinates(event);
-  const x = Math.floor((point.x - GRID_OFFSET) / TILE_SIZE);
-  const y = Math.floor((point.y - GRID_OFFSET) / TILE_SIZE);
-  if (x < 0 || x >= SIZE || y < 0 || y >= SIZE) return;
-  const tile = tiles[y * SIZE + x];
-  selectedTile = { x, y };
-  if (!tile.source && !tile.target) rotateTile(tile);
-  else render();
+  const tile = tileAtPoint(point);
+  if (!tile) return;
+  selectedTile = { x: tile.x, y: tile.y };
+  board.focus({ preventScroll: true });
+  if (!tile.source && !tile.target) {
+    dragState = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      tile,
+      moved: false
+    };
+    board.setPointerCapture(event.pointerId);
+  }
+  render();
+});
+
+board.addEventListener("pointermove", event => {
+  if (!dragState || dragState.pointerId !== event.pointerId) return;
+  const distance = Math.hypot(event.clientX - dragState.startX, event.clientY - dragState.startY);
+  if (distance > 8) {
+    dragState.moved = true;
+    board.classList.add("dragging");
+  }
+  const point = boardCoordinates(event);
+  const destination = tileAtPoint(point);
+  board.classList.toggle("drop-target", Boolean(destination && !destination.source && !destination.target));
+});
+
+board.addEventListener("pointerup", event => {
+  if (!dragState || dragState.pointerId !== event.pointerId) return;
+  const point = boardCoordinates(event);
+  const destination = tileAtPoint(point);
+  const tile = dragState.tile;
+  const moved = dragState.moved;
+  dragState = null;
+  board.classList.remove("dragging", "drop-target");
+  board.releasePointerCapture(event.pointerId);
+
+  if (moved && destination && !destination.source && !destination.target) {
+    moveShardTo(tile, destination);
+  } else if (!moved) {
+    rotateTile(tile);
+  }
+});
+
+board.addEventListener("pointercancel", event => {
+  if (!dragState || dragState.pointerId !== event.pointerId) return;
+  dragState = null;
+  board.classList.remove("dragging", "drop-target");
 });
 
 board.addEventListener("keydown", event => {
