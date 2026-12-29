@@ -112,6 +112,7 @@ function rotateConnections(connections, steps) {
 
 function propagateLight() {
   tiles.forEach(tile => tile.energized = false);
+  tiles.forEach(tile => tile.incomingDirection = null);
   const queue = [{ x: 0, y: 2, entry: "E" }];
   const seen = new Set();
   const reachedStars = new Set();
@@ -128,11 +129,13 @@ function propagateLight() {
     } else if (tile.energized === false) {
       tile.energized = true;
     }
+    tile.incomingDirection = current.entry;
 
     if (tile.target) continue;
     if (STAR_CELLS.has(cellKey)) reachedStars.add(cellKey);
 
     tile.connections.forEach(direction => {
+      if (direction === OPPOSITE[current.entry]) return;
       const [dx, dy] = DIRECTIONS[direction];
       const nextX = current.x + dx;
       const nextY = current.y + dy;
@@ -258,6 +261,19 @@ function drawTile(tile) {
     drawSymbol("☾", "#9ff4ec", 31);
   } else if (tile.target) {
     drawSymbol("✧", "#f4a6ca", 31);
+    if (tile.energized && tile.incomingDirection) {
+      const [dx, dy] = DIRECTIONS[tile.incomingDirection];
+      context.save();
+      context.strokeStyle = "#ffbf69";
+      context.shadowColor = "#ffbf69";
+      context.shadowBlur = 16;
+      context.lineWidth = 5;
+      context.beginPath();
+      context.moveTo(-dx * 31, -dy * 31);
+      context.lineTo(0, 0);
+      context.stroke();
+      context.restore();
+    }
   } else {
     context.rotate(tile.rotation * Math.PI / 2);
     if (active) {
@@ -309,7 +325,21 @@ function drawTile(tile) {
 
 function drawSunlightBeams(tile) {
   const color = BEAM_COLORS[(tile.x * 3 + tile.y * 2) % BEAM_COLORS.length];
+  if (tile.incomingDirection) {
+    const [dx, dy] = DIRECTIONS[tile.incomingDirection];
+    context.save();
+    context.strokeStyle = color;
+    context.shadowColor = color;
+    context.shadowBlur = 14;
+    context.lineWidth = 5;
+    context.beginPath();
+    context.moveTo(-dx * 31, -dy * 31);
+    context.lineTo(0, 0);
+    context.stroke();
+    context.restore();
+  }
   tile.connections.forEach((direction, index) => {
+    if (direction === OPPOSITE[tile.incomingDirection]) return;
     const [dx, dy] = DIRECTIONS[direction];
     const offset = (index - (tile.connections.length - 1) / 2) * 3;
     context.save();
