@@ -23,9 +23,14 @@
 
     <section class="game-card" aria-label="Stained-glass puzzle">
       <aside class="mission-panel">
-        <p class="panel-label">Level 2 · The Twin Sunwell</p>
-        <h2>Join two sunlight currents</h2>
-        <p>Rotate interconnected shards until both sunlight currents reach every crystal receiver.</p>
+        <p class="panel-label">Level 3 · The Tidal Prism</p>
+        <h2>Follow the reversing current</h2>
+        <p>Adapt interconnected shards to the ebb and flood while twin sunlight currents seek every receiver.</p>
+
+        <div class="tide-status" aria-live="polite">
+          <span id="tideName">Flood tide</span>
+          <b id="tideTimer">12s</b>
+        </div>
 
         <div class="progress">
           <span><i id="starCount">0</i>/3 stars restored</span>
@@ -61,7 +66,7 @@
           </div>
           <canvas id="board" class="board" role="application" aria-label="Stained-glass rotation puzzle. Click panes to turn them clockwise." tabindex="0"></canvas>
         </div>
-        <p class="board-tip">Drag a shard to move it · Click to rotate · Arrow keys select · Shift + arrows reposition</p>
+        <p class="board-tip">Tides reverse the current · adaptive shards realign automatically</p>
       </div>
     </section>
 

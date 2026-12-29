@@ -155,6 +155,23 @@ h1 span { color: var(--gold); }
 .legend-sigil.target { color: #f4a6ca; }
 .legend-sigil.receiver { color: #ffbf69; }
 
+.tide-status {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 18px 0 0;
+  padding: 10px 12px;
+  border: 1px solid rgba(114,214,209,.25);
+  border-radius: 9px;
+  color: #a9eee9;
+  background: rgba(114,214,209,.07);
+  font-size: 12px;
+}
+.tide-status b {
+  color: #ffbf69;
+  font-variant-numeric: tabular-nums;
+}
+
 .controls { display: grid; gap: 10px; margin-top: auto; padding-top: 28px; }
 .mirror-controls {
   display: flex;

@@ -24,6 +24,8 @@ const resetButton = document.querySelector("#resetButton");
 const playAgainButton = document.querySelector("#playAgainButton");
 const winOverlay = document.querySelector("#winOverlay");
 const mirrorButtons = [...document.querySelectorAll("[data-mirror]")];
+const tideName = document.querySelector("#tideName");
+const tideTimer = document.querySelector("#tideTimer");
 
 let tiles = [];
 let won = false;
@@ -32,6 +34,9 @@ let hintUntil = 0;
 let selectedTile = { x: 0, y: 0 };
 let mirrorMode = "horizontal";
 let dragState = null;
+let tidePhase = "flood";
+let tideSeconds = 12;
+let tideTimerHandle = null;
 const CANVAS_SIZE = 480;
 const TILE_SIZE = 78;
 const GRID_OFFSET = (CANVAS_SIZE - SIZE * TILE_SIZE) / 2;
@@ -76,11 +81,11 @@ function createTiles() {
     tile.type = tile.connections.includes("N") && tile.connections.includes("S") ? "straight" : "corner";
   });
 
-  [tiles[2 * SIZE], tiles[4 * SIZE]].forEach((source, index) => {
+  [tiles[2 * SIZE], tiles[4 * SIZE], tiles[2 * SIZE + 4], tiles[4 * SIZE + 4]].forEach((source, index) => {
     source.source = true;
     source.sourceIndex = index;
-    source.connections = ["E"];
-    source.solution = ["E"];
+    source.connections = index < 2 ? ["E"] : ["W"];
+    source.solution = [...source.connections];
     source.type = "source";
   });
 
@@ -99,8 +104,17 @@ function createTiles() {
     } else {
       tile.rotation = Math.floor(Math.random() * 4);
       tile.connections = rotateConnections(tile.solution, tile.rotation);
+      tile.adaptive = (tile.x + tile.y) % 3 === 0;
     }
   });
+}
+
+function rotateDirection(direction, steps) {
+  let result = direction;
+  for (let i = 0; i < Math.abs(steps); i++) {
+    result = steps > 0 ? ROTATE[result] : OPPOSITE[ROTATE[result]];
+  }
+  return result;
 }
 
 function directionFrom(x, y, [otherX, otherY]) {
@@ -148,9 +162,14 @@ function propagateLight() {
   tiles.forEach(tile => tile.incomingDirection = null);
   tiles.forEach(tile => tile.beamColor = null);
   tiles.forEach(tile => tile.receivedBeam = 0);
+  const reversing = tidePhase === "ebb";
+  tiles.filter(tile => tile.source).forEach(source => {
+    source.sourceActive = reversing ? source.x === SIZE - 1 : source.x === 0;
+    source.connections = [source.sourceActive ? (reversing ? "W" : "E") : "E"];
+  });
   const queue = [
-    { x: 0, y: 2, entry: "E", beam: BEAM_COLORS[1] },
-    { x: 0, y: 4, entry: "E", beam: BEAM_COLORS[2] }
+    { x: reversing ? SIZE - 1 : 0, y: 2, entry: reversing ? "W" : "E", beam: BEAM_COLORS[1] },
+    { x: reversing ? SIZE - 1 : 0, y: 4, entry: reversing ? "W" : "E", beam: BEAM_COLORS[2] }
   ];
   const seen = new Set();
   const reachedStars = new Set();
@@ -158,11 +177,11 @@ function propagateLight() {
   while (queue.length) {
     const current = queue.shift();
     const tile = tiles[current.y * SIZE + current.x];
-    const cellKey = key(current.x, current.y);
+    const cellKey = `${key(current.x, current.y)}:${current.beam}`;
     if (seen.has(cellKey) || current.x < 0 || current.x >= SIZE || current.y < 0 || current.y >= SIZE) continue;
     seen.add(cellKey);
 
-    if (tile.source) {
+    if (tile.source && tile.sourceActive) {
       tile.energized = true;
       tile.beamColor = current.beam;
     } else if (tile.energized === false) {
@@ -184,7 +203,14 @@ function propagateLight() {
       const nextY = current.y + dy;
       const nextTile = tiles[nextY * SIZE + nextX];
       if (!nextTile || !nextTile.connections.includes(OPPOSITE[direction])) return;
-      queue.push({ x: nextX, y: nextY, entry: OPPOSITE[direction], beam: current.beam });
+      const adaptiveDirection = tile.adaptive ? rotateDirection(direction, reversing ? -1 : 1) : direction;
+      if (!tile.connections.includes(adaptiveDirection) || adaptiveDirection === OPPOSITE[current.entry]) return;
+      const [adaptiveDx, adaptiveDy] = DIRECTIONS[adaptiveDirection];
+      const adaptiveX = current.x + adaptiveDx;
+      const adaptiveY = current.y + adaptiveDy;
+      const adaptiveNext = tiles[adaptiveY * SIZE + adaptiveX];
+      if (!adaptiveNext || !adaptiveNext.connections.includes(OPPOSITE[adaptiveDirection])) return;
+      queue.push({ x: adaptiveX, y: adaptiveY, entry: OPPOSITE[adaptiveDirection], beam: current.beam });
     });
   }
 
@@ -293,6 +319,14 @@ function drawTile(tile) {
   context.save();
   context.translate(x + TILE_SIZE / 2, y + TILE_SIZE / 2);
 
+  if (tile.adaptive) {
+    context.strokeStyle = tidePhase === "flood" ? "rgba(114,214,209,.65)" : "rgba(227,161,197,.65)";
+    context.lineWidth = 1;
+    context.beginPath();
+    context.arc(0, 0, 27, 0, Math.PI * 2);
+    context.stroke();
+  }
+
   if (selectedTile.x === tile.x && selectedTile.y === tile.y) {
     context.strokeStyle = "rgba(245,216,139,.55)";
     context.lineWidth = 1;
@@ -301,8 +335,10 @@ function drawTile(tile) {
     context.stroke();
   }
 
-  if (tile.source) {
+  if (tile.source && tile.sourceActive) {
     drawSymbol("☀", tile.beamColor || "#ffbf69", 31);
+  } else if (tile.source) {
+    drawSymbol("☼", "rgba(255,191,105,.28)", 27);
   } else if (tile.target) {
     drawSymbol(receiverActive ? "✦" : "◇", receiverActive ? "#fff4a8" : "#f4a6ca", 31);
     if (tile.energized && tile.incomingDirection) {
@@ -317,6 +353,25 @@ function drawTile(tile) {
       context.lineTo(0, 0);
       context.stroke();
       context.restore();
+    }
+
+    function startTideCycle() {
+      clearInterval(tideTimerHandle);
+      tideTimerHandle = setInterval(() => {
+        tideSeconds -= 1;
+        if (tideSeconds <= 0) {
+          tidePhase = tidePhase === "flood" ? "ebb" : "flood";
+          tideSeconds = 12;
+          tiles.filter(tile => tile.adaptive).forEach(tile => {
+            tile.rotation = (tile.rotation + (tidePhase === "flood" ? 1 : 3)) % 4;
+            tile.connections = rotateConnections(tile.solution, tile.rotation);
+          });
+          statusText.textContent = `${tidePhase === "flood" ? "Flood" : "Ebb"} tide reverses the sunlight current.`;
+        }
+        tideName.textContent = `${tidePhase === "flood" ? "Flood" : "Ebb"} tide`;
+        tideTimer.textContent = `${tideSeconds}s`;
+        update();
+      }, 1000);
     }
   } else {
     context.rotate(tile.rotation * Math.PI / 2);
@@ -665,9 +720,13 @@ function startGame() {
   winOverlay.hidden = true;
   selectedTile = { x: 0, y: 0 };
   hintTile = null;
+  tidePhase = "flood";
+  tideSeconds = 12;
   createTiles();
   update();
   statusText.textContent = "Twin sunlight sources are waiting...";
+  tideName.textContent = "Flood tide";
+  tideTimer.textContent = "12s";
 }
 
 hintButton.addEventListener("click", revealHint);
@@ -676,3 +735,4 @@ playAgainButton.addEventListener("click", startGame);
 
 startGame();
 resizeCanvas();
+startTideCycle();
