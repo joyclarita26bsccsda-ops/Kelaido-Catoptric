@@ -12,6 +12,7 @@ const PATH = [
 ];
 const STAR_CELLS = new Set(["1,2", "2,1", "3,2"]);
 const RECEIVER_CELLS = new Set(["1,1", "3,1", "1,3", "3,3", "2,2", "4,2"]);
+const LEVEL_ONE_RECEIVERS = new Set(["2,2", "3,2"]);
 const BEAM_COLORS = ["#72d6d1", "#ffbf69", "#e3a1c5", "#a8df65", "#9d79ca"];
 
 const board = document.querySelector("#board");
@@ -59,6 +60,7 @@ let unlockedLevel = 1;
 let gameState = "playing";
 let defeatSeconds = 90;
 let defeatTimerHandle = null;
+let easyHintCount = 0;
 let visualFrame = 0;
 let animationHandle = null;
 let controlAnimation = null;
@@ -106,18 +108,22 @@ function createTiles() {
     tile.type = tile.connections.includes("N") && tile.connections.includes("S") ? "straight" : "corner";
   });
 
-  [tiles[2 * SIZE], tiles[4 * SIZE], tiles[2 * SIZE + 4], tiles[4 * SIZE + 4]].forEach((source, index) => {
+  const sourceCells = currentLevel === 1
+    ? [tiles[2 * SIZE]]
+    : [tiles[2 * SIZE], tiles[4 * SIZE], tiles[2 * SIZE + 4], tiles[4 * SIZE + 4]];
+  sourceCells.forEach((source, index) => {
     source.source = true;
     source.sourceIndex = index;
-    source.connections = index < 2 ? ["E"] : ["W"];
+    source.connections = currentLevel === 1 ? ["E"] : (index < 2 ? ["E"] : ["W"]);
     source.solution = [...source.connections];
     source.type = "source";
   });
 
   tiles.forEach(tile => {
-    if (RECEIVER_CELLS.has(key(tile.x, tile.y))) {
+    const receiverCells = currentLevel === 1 ? LEVEL_ONE_RECEIVERS : RECEIVER_CELLS;
+    if (receiverCells.has(key(tile.x, tile.y))) {
       tile.target = true;
-      tile.connections = tile.x === 1 ? ["E"] : ["W"];
+      tile.connections = currentLevel === 1 ? ["W"] : (tile.x === 1 ? ["E"] : ["W"]);
       tile.solution = [...tile.connections];
       tile.type = "target";
     }
@@ -133,11 +139,13 @@ function createTiles() {
     }
   });
 
-  hazardPositions = [
-    { x: 1, y: 0, phase: 0 },
-    { x: 3, y: 4, phase: 1 }
-  ];
-  axisOffset = { x: 1, y: 0 };
+  hazardPositions = currentLevel === 1
+    ? []
+    : [
+      { x: 1, y: 0, phase: 0 },
+      { x: 3, y: 4, phase: 1 }
+    ];
+  axisOffset = currentLevel === 1 ? { x: 0, y: 0 } : { x: 1, y: 0 };
 }
 
 function rotateDirection(direction, steps) {
@@ -239,10 +247,12 @@ function propagateLight() {
     source.connections = [source.sourceActive ? (reversing ? "W" : "E") : "E"];
   });
   const blocked = new Set(hazardPositions.map(hazard => key(hazard.x, hazard.y)));
-  const queue = [
-    { x: reversing ? SIZE - 1 : 0, y: 2, entry: reversing ? "W" : "E", beam: BEAM_COLORS[1] },
-    { x: reversing ? SIZE - 1 : 0, y: 4, entry: reversing ? "W" : "E", beam: BEAM_COLORS[2] }
-  ];
+  const queue = currentLevel === 1
+    ? [{ x: 0, y: 2, entry: "E", beam: BEAM_COLORS[1] }]
+    : [
+      { x: reversing ? SIZE - 1 : 0, y: 2, entry: reversing ? "W" : "E", beam: BEAM_COLORS[1] },
+      { x: reversing ? SIZE - 1 : 0, y: 4, entry: reversing ? "W" : "E", beam: BEAM_COLORS[2] }
+    ];
   const seen = new Set();
   const reachedStars = new Set();
   let activeReceiverCount = 0;
@@ -676,6 +686,13 @@ function startTideCycle() {
   clearInterval(tideTimerHandle);
   tideTimerHandle = setInterval(() => {
     if (gameState !== "playing") return;
+    if (currentLevel === 1) {
+      tideSeconds = 12;
+      tideName.textContent = "Steady tide";
+      tideTimer.textContent = "∞";
+      countdownValue.textContent = "∞";
+      return;
+    }
     tideSeconds -= 1;
     if (tideSeconds <= 0) {
       tidePhase = tidePhase === "flood" ? "ebb" : "flood";
@@ -764,11 +781,11 @@ function update() {
     statusText.textContent = "All seals are awake. Complete the final path!";
   } else if (receivers.some(tile => tile.energized)) {
     const lit = receivers.filter(tile => tile.energized && tile.activatedOnTick).length;
-    statusText.textContent = `${lit}/${receivers.length} receivers synchronized — activate all together.`;
+    statusText.textContent = `Good! ${lit}/${receivers.length} receivers glowing. Keep following the colored beams.`;
   } else if (count > 0) {
     statusText.textContent = "A star seal responds to the moonbeam.";
   } else {
-    statusText.textContent = "The panes are waiting...";
+    statusText.textContent = "Click a shard beside the glowing beam to turn it.";
   }
 }
 
@@ -821,7 +838,8 @@ function revealHint() {
     statusText.textContent = "Every pane is already aligned.";
     return;
   }
-  const tile = incorrect[Math.floor(Math.random() * incorrect.length)];
+  const activeCandidates = incorrect.filter(tile => tile.energized);
+  const tile = activeCandidates[0] || incorrect[Math.floor(Math.random() * incorrect.length)];
   const partners = mirrorPartners(tile.x, tile.y);
   partners.forEach(partner => {
     const shard = tiles[partner.y * SIZE + partner.x];
@@ -832,7 +850,26 @@ function revealHint() {
   hintTile = tile;
   hintUntil = performance.now() + 2200;
   update();
-  statusText.textContent = "A useful shard is now aligned. Look for glowing light paths.";
+  easyHintCount += 1;
+  statusText.textContent = `Helpful move ${easyHintCount}: the highlighted shard is aligned.`;
+}
+
+function makeCurrentPuzzleEasier() {
+  if (currentLevel === 1) {
+    tiles.forEach(tile => {
+      if (!tile.source && !tile.target && tile.x <= 3 && tile.y === 2) {
+        tile.rotation = 0;
+        tile.connections = [...tile.solution];
+      }
+    });
+    return;
+  }
+  tiles.forEach(tile => {
+    if (!tile.source && !tile.target && tile.adaptive) {
+      tile.rotation = tile.solution.includes("E") && tile.solution.includes("S") ? 1 : 0;
+      tile.connections = rotateConnections(tile.solution, tile.rotation);
+    }
+  });
 }
 
 function boardCoordinates(event) {
@@ -895,7 +932,7 @@ function moveShardTo(source, destination) {
 function startHazardCycle() {
   clearInterval(hazardTimerHandle);
   hazardTimerHandle = setInterval(() => {
-    if (won) return;
+    if (won || currentLevel === 1) return;
     hazardPositions = hazardPositions.map(hazard => {
       const options = [
         { x: Math.max(0, hazard.x - 1), y: hazard.y },
@@ -1034,12 +1071,13 @@ function startGame() {
   tideSeconds = 12;
   score = 0;
   createTiles();
+  makeCurrentPuzzleEasier();
   update();
   statusText.textContent = "Start by clicking a glass shard to rotate it.";
-  tideName.textContent = "Flood tide";
-  tideTimer.textContent = "12s";
-  tideDirection.textContent = "↑ Flood";
-  countdownValue.textContent = "12s";
+  tideName.textContent = currentLevel === 1 ? "Steady tide" : "Flood tide";
+  tideTimer.textContent = currentLevel === 1 ? "∞" : "12s";
+  tideDirection.textContent = currentLevel === 1 ? "→ Steady" : "↑ Flood";
+  countdownValue.textContent = currentLevel === 1 ? "∞" : "12s";
   scoreValue.textContent = "0";
   startDefeatTimer();
   updateLevelAvailability();

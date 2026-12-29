@@ -25,7 +25,7 @@
       <aside class="mission-panel">
         <p class="panel-label">How to play</p>
         <h2>Guide the light</h2>
-        <p>Turn and move glass shards so sunlight travels from the <strong>☀ sources</strong> into every <strong>◇ receiver</strong> at the same time.</p>
+        <p>Light every <strong>◇ receiver</strong> by turning nearby shards. The glowing line shows the light’s next direction.</p>
 
         <div class="hud">
           <div><small>Level</small><strong id="levelValue">1 / 5</strong></div>
@@ -35,9 +35,9 @@
         </div>
 
         <ol class="quick-guide">
-          <li><b>1</b><span><strong>Click</strong> a shard to rotate it.</span></li>
-          <li><b>2</b><span><strong>Drag</strong> it onto another shard to swap places.</span></li>
-          <li><b>3</b><span>Avoid <strong>⚠ hazards</strong>; watch the tide and mirror axis.</span></li>
+          <li><b>1</b><span><strong>Click</strong> a glowing shard to turn it.</span></li>
+          <li><b>2</b><span>Follow the <strong>colored beam</strong> toward a diamond receiver.</span></li>
+          <li><b>3</b><span>Use <strong>Show a useful move</strong> if you get stuck.</span></li>
         </ol>
 
         <div class="tide-status" aria-live="polite">
@@ -86,7 +86,7 @@
           </div>
           <canvas id="board" class="board" role="application" aria-label="Stained-glass rotation puzzle. Click panes to turn them clockwise." tabindex="0"></canvas>
         </div>
-        <p class="board-tip">◇ targets · click/scroll to rotate · drag to move · arrows select · Shift + arrows reposition</p>
+        <p class="board-tip">Easy play: click a shard to rotate · drag to swap · use the hint anytime</p>
       </div>
     </section>
 
