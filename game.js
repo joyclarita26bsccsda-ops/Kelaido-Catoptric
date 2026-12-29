@@ -655,6 +655,13 @@ function animateVisualEffects() {
   render();
 }
 
+function stopAnimationLoops() {
+  cancelAnimationFrame(animationHandle);
+  clearInterval(tideTimerHandle);
+  clearInterval(hazardTimerHandle);
+  clearInterval(defeatTimerHandle);
+}
+
 function drawSymbol(symbol, color, size) {
   context.fillStyle = color;
   context.shadowColor = color;
@@ -1018,6 +1025,7 @@ mirrorButtons.forEach(button => {
 window.addEventListener("resize", resizeCanvas);
 
 function startGame() {
+  stopAnimationLoops();
   won = false;
   setGameState("playing");
   selectedTile = { x: 0, y: 0 };
@@ -1059,6 +1067,3 @@ resumeButton.addEventListener("click", () => setGameState("playing"));
 
 startGame();
 resizeCanvas();
-startTideCycle();
-startHazardCycle();
-animationHandle = requestAnimationFrame(animateVisualEffects);
