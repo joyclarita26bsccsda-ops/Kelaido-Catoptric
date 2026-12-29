@@ -11,6 +11,7 @@ const PATH = [
   [1, 2], [1, 1], [2, 1], [3, 1], [3, 2]
 ];
 const STAR_CELLS = new Set(["1,2", "2,1", "3,2"]);
+const BEAM_COLORS = ["#72d6d1", "#ffbf69", "#e3a1c5", "#a8df65", "#9d79ca"];
 
 const board = document.querySelector("#board");
 const context = board.getContext("2d");
@@ -258,18 +259,22 @@ function drawTile(tile) {
     drawSymbol("✧", "#f4a6ca", 31);
   } else {
     context.rotate(tile.rotation * Math.PI / 2);
-    context.strokeStyle = active ? "#aafff8" : "#c5aedf";
-    context.shadowColor = active ? "#72d6d1" : "#9d79ca";
-    context.shadowBlur = active ? 10 : 3;
-    context.lineWidth = active ? 5 : 3;
-    context.beginPath();
-    tile.connections.forEach(direction => {
-      const [dx, dy] = DIRECTIONS[direction];
-      context.moveTo(0, 0);
-      context.lineTo(dx * 31, dy * 31);
-    });
-    context.stroke();
-    context.shadowBlur = 0;
+    if (active) {
+      drawSunlightBeams(tile);
+    } else {
+      context.strokeStyle = "#c5aedf";
+      context.shadowColor = "#9d79ca";
+      context.shadowBlur = 3;
+      context.lineWidth = 3;
+      context.beginPath();
+      tile.connections.forEach(direction => {
+        const [dx, dy] = DIRECTIONS[direction];
+        context.moveTo(0, 0);
+        context.lineTo(dx * 31, dy * 31);
+      });
+      context.stroke();
+      context.shadowBlur = 0;
+    }
     context.beginPath();
     context.arc(0, 0, active ? 9 : 7, 0, Math.PI * 2);
     context.fillStyle = active ? "#efffff" : "#d8caf0";
@@ -284,7 +289,48 @@ function drawTile(tile) {
     context.textAlign = "right";
     context.fillText("★", 31, -22);
   }
+  if (STAR_CELLS.has(key(tile.x, tile.y))) {
+    context.beginPath();
+    context.strokeStyle = tile.energized ? "#ffbf69" : "rgba(255,191,105,.45)";
+    context.lineWidth = tile.energized ? 3 : 1;
+    context.shadowColor = "#ffbf69";
+    context.shadowBlur = tile.energized ? 12 : 3;
+    context.moveTo(-22, 22);
+    context.lineTo(0, 34);
+    context.lineTo(22, 22);
+    context.lineTo(0, 10);
+    context.closePath();
+    context.stroke();
+    context.shadowBlur = 0;
+  }
   context.restore();
+}
+
+function drawSunlightBeams(tile) {
+  const color = BEAM_COLORS[(tile.x * 3 + tile.y * 2) % BEAM_COLORS.length];
+  tile.connections.forEach((direction, index) => {
+    const [dx, dy] = DIRECTIONS[direction];
+    const offset = (index - (tile.connections.length - 1) / 2) * 3;
+    context.save();
+    context.translate(-dy * offset, dx * offset);
+    context.strokeStyle = BEAM_COLORS[(index + tile.x + tile.y) % BEAM_COLORS.length];
+    context.shadowColor = color;
+    context.shadowBlur = 13;
+    context.lineWidth = index === 0 ? 5 : 3;
+    context.beginPath();
+    context.moveTo(0, 0);
+    context.lineTo(dx * 31, dy * 31);
+    context.stroke();
+    context.restore();
+  });
+
+  context.beginPath();
+  context.arc(0, 0, 11, 0, Math.PI * 2);
+  context.fillStyle = "#fff7ca";
+  context.shadowColor = color;
+  context.shadowBlur = 18;
+  context.fill();
+  context.shadowBlur = 0;
 }
 
 function drawSymbol(symbol, color, size) {

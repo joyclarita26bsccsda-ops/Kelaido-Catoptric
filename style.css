@@ -153,6 +153,7 @@ h1 span { color: var(--gold); }
 }
 .legend-sigil.source { color: #9ff4ec; }
 .legend-sigil.target { color: #f4a6ca; }
+.legend-sigil.receiver { color: #ffbf69; }
 
 .controls { display: grid; gap: 10px; margin-top: auto; padding-top: 28px; }
 .mirror-controls {
