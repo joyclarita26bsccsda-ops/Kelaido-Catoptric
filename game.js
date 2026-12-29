@@ -26,6 +26,9 @@ const winOverlay = document.querySelector("#winOverlay");
 const mirrorButtons = [...document.querySelectorAll("[data-mirror]")];
 const tideName = document.querySelector("#tideName");
 const tideTimer = document.querySelector("#tideTimer");
+const scoreValue = document.querySelector("#scoreValue");
+const tideDirection = document.querySelector("#tideDirection");
+const countdownValue = document.querySelector("#countdownValue");
 
 let tiles = [];
 let won = false;
@@ -41,6 +44,7 @@ let hazardTimerHandle = null;
 let hazardPositions = [];
 let axisOffset = { x: 0, y: 0 };
 let simultaneousActivation = 0;
+let score = 0;
 let visualFrame = 0;
 let animationHandle = null;
 let controlAnimation = null;
@@ -662,6 +666,7 @@ function startTideCycle() {
     }
     tideName.textContent = `${tidePhase === "flood" ? "Flood" : "Ebb"} tide`;
     tideTimer.textContent = `${tideSeconds}s`;
+    countdownValue.textContent = `${tideSeconds}s`;
     update();
   }, 1000);
 }
@@ -674,6 +679,10 @@ function update() {
   const count = receivers.filter(tile => tile.energized).length;
   starCount.textContent = count;
   progressFill.style.width = `${(count / receivers.length) * 100}%`;
+  score = Math.max(score, count * 100);
+  scoreValue.textContent = score.toLocaleString();
+  tideDirection.textContent = tidePhase === "flood" ? "↑ Flood" : "↓ Ebb";
+  countdownValue.textContent = `${tideSeconds}s`;
 
   const allReceiversLit = receivers.length > 0 &&
     receivers.every(tile => tile.energized) &&
@@ -950,11 +959,15 @@ function startGame() {
   hintTile = null;
   tidePhase = "flood";
   tideSeconds = 12;
+  score = 0;
   createTiles();
   update();
   statusText.textContent = "Start by clicking a glass shard to rotate it.";
   tideName.textContent = "Flood tide";
   tideTimer.textContent = "12s";
+  tideDirection.textContent = "↑ Flood";
+  countdownValue.textContent = "12s";
+  scoreValue.textContent = "0";
 }
 
 hintButton.addEventListener("click", revealHint);
